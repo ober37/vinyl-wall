@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Rec } from './record'
 import { aboutPending, lookDue, LOOKUP_V, newer, pendingParts, pendingWork, runActive, updateAsk } from './task'
@@ -17,6 +18,25 @@ describe('what the background task is started with', () => {
       'verify the Discogs connection (Part B)',
     ])
     expect(pendingParts([done], {}, false, now)).toEqual(['check for a newer release (Part E)'])
+  })
+
+  // #173: shop search links (S) are asked for when a shop is due; barcodes (K) follow parts L and C in the prompt
+  it('asks for shop search links when a shop with a website has none and was not tried lately', () => {
+    const DAY = 86400000
+    const s = { update: { checkedMs: now } }
+    const shop = { id: 'x', name: 'X', kind: 'local', url: 'https://x.example/' }
+    expect(pendingParts([done], { ...s, shops: [shop] }, false, now)).toEqual(['find search links for 1 shop (Part S)'])
+    expect(pendingParts([done], { ...s, shops: [{ ...shop, searchTried: now - DAY }] }, false, now)).toEqual([])
+    expect(pendingParts([done], { ...s, shops: [{ ...shop, searchTried: now - 31 * DAY }] }, false, now)).toHaveLength(1)
+    expect(pendingParts([done], { ...s, shops: [{ ...shop, search: 'https://x.example/s?q={q}' }] }, false, now)).toEqual([])
+    expect(pendingParts([done], s, false, now)).toEqual([])
+  })
+
+  it("puts barcodes (K) and shop search links (S) in the task's order, K after parts that set a release", () => {
+    const task = readFileSync(`${import.meta.dirname}/../../../tasks/background-task.md`, 'utf8')
+    const order = task.match(/Do these jobs in this order: ([^\n]*?)\. The page/)?.[1] ?? ''
+    expect(order.match(/\(([A-Z])\)/g)).toEqual(['(B)', '(D)', '(L)', '(C)', '(K)', '(S)', '(E)'])
+    expect(task).toMatch(/after L or C, run K/)
   })
   it('a removed cover is not waited for (#62)', () => {
     expect(pendingParts([{ ...done, coverAsset: '', coverBlocked: true }], { update: { checkedMs: now } }, false, now)).toEqual([])

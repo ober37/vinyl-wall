@@ -39,6 +39,22 @@ sync_dir = re.search(r"discogs_sync\.py (\S+)", task).group(1)
 others = set(re.findall(r'out_dir "(<workdir>/[^"]+)"', task)) - {re.search(r'8\. [^\n]*out_dir "([^"]+)"', task).group(1)}
 check("task: the sync reads a records folder no other part lists into", sync_dir.endswith("/records") and
       sync_dir.rsplit("/", 1)[0] not in others, (sync_dir, others))
+# the token step (#169): the saved doc's token goes to a 600 file, the saved copy goes, and only yes/none is printed
+import stat, subprocess
+tokcmd = re.search(r"(python3 -I -c '.*?' <workdir>/secret <workdir>/tokfile)", task).group(1)
+for name, doc in (("raw", {"token": "SENTINEL0123456789abcd"}), ("wrapped", {"version": 2, "data": {"token": "SENTINEL0123456789abcd"}}), ("missing", None)):
+    w = tempfile.mkdtemp()
+    os.makedirs(os.path.join(w, "secret", "data", "users", "u1"))
+    if doc:
+        json.dump(doc, open(os.path.join(w, "secret", "data", "users", "u1", "discogs.json"), "w"))
+    r = subprocess.run(["sh", "-c", tokcmd.replace("<workdir>", w)], capture_output=True, text=True)
+    tf = os.path.join(w, "tokfile")
+    check(f"task: the token step ({name}) prints only yes/none and leaves a 600 token file",
+          r.stdout.strip() == ("token: yes" if doc else "token: none") and "SENTINEL" not in r.stdout + r.stderr
+          and open(tf).read() == ("SENTINEL0123456789abcd" if doc else "") and stat.S_IMODE(os.stat(tf).st_mode) == 0o600
+          and not [f for _, _, fs in os.walk(os.path.join(w, "secret")) for f in fs], (r.stdout, r.stderr))
+check("task: the Discogs username is checked and quoted before a shell command (#170)",
+      task.count("DISCOGS_USER='<user>'") == 2 and "DISCOGS_USER=<user>" not in task and task.count("^[A-Za-z0-9_.-]{1,64}$") >= 2)
 both = tempfile.mkdtemp()
 for col, doc in (("records", "r1"), ("artists", "mb-1")):
     os.makedirs(os.path.join(both, col))

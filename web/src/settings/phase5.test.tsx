@@ -145,6 +145,17 @@ describe('Settings: tabs', () => {
     await waitFor(() => expect(site().discogs).toMatchObject({ username: 'ober37' }))
   })
 
+  it('refuses a username Discogs would not have, and says why (#170)', async () => {
+    const { user, site } = setup({ discogs: { username: 'bob' } })
+    const sheet = await openSettings(user, 'Library')
+    const box = within(sheet).getByRole('textbox', { name: 'Username' })
+    await user.clear(box)
+    await user.type(box, 'bob x$(id)')
+    expect(await within(sheet).findByText('A Discogs username uses only letters, numbers, dots, dashes and underscores.')).toBeTruthy()
+    await new Promise((r) => setTimeout(r, 900))
+    expect(site().discogs).toMatchObject({ username: 'bob' })
+  })
+
   it('goes back to Library from the import', async () => {
     const { user } = setup()
     const sheet = await openSettings(user, 'Library')
