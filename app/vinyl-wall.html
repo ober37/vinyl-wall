@@ -241,12 +241,13 @@ function today() {
 	const d = /* @__PURE__ */ new Date();
 	return (/* @__PURE__ */ new Date(d.getTime() - d.getTimezoneOffset() * 6e4)).toISOString().slice(0, 10);
 }
+var SHORT_DATE = new Intl.DateTimeFormat(void 0, {
+	month: "short",
+	day: "numeric"
+});
 function shortDate(d) {
 	const t = /* @__PURE__ */ new Date(d + "T12:00");
-	return isNaN(+t) ? d : t.toLocaleDateString(void 0, {
-		month: "short",
-		day: "numeric"
-	});
+	return isNaN(+t) ? d : SHORT_DATE.format(t);
 }
 function playDate(d) {
 	if (!/^\d{4}-\d\d-\d\d$/.test(d)) return d;
