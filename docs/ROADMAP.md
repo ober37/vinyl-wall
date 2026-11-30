@@ -8,6 +8,7 @@ Vinyl Wall runs inside Claude, so a one-off question or fix ("point this record 
 
 1. **First outside install** by a tester, from the setup link alone.
 
+Done in v1.0.0: sightings, a wanted record seen in a shop, followed up from the shop (#152); a budget on every copy you own (#156); Found it at a local shop naming the right shop and website (#151); Rare Vinyl among the default shops; and the pre-1.0 review: Discogs sync that never deletes what was there before the wall and sees every record (#165–#168, #178–#181), the Discogs token kept out of Claude's context (#169), a safer background task and chat skill (#170, #171, #173, #174), a smaller page (#177) and faster wall updates (#195). What changed in each release is in [CHANGELOG.md](../CHANGELOG.md).
 Done in v0.9.7, the sixth 1.0 beta: every pressing of an album on one record (#121), each with its own tracklist and runtime, and the copy a play was on (#138); owning one pressing while wanting or ordering another (#139); two records of one album merged from chat (#140); in edit, cover actions on the cover and lookups on one quiet line (#129, #135); "N syncing" as a filter (#130); text boxes that grow with their text (#144); no flicker behind the open record sheet (#142); and a smaller + on phones (#145).
 Done in v0.9.6, the fifth 1.0 beta: your record shops in Settings, searched from each record and by research in your Claude chat (#59, #79), linked to the records bought there (#89, #99, #114) but not for a show's merch booth (#117), with their search links (#118) and barcode links to the exact pressing (#88) found for you; Settings in tabs (#78); the record sheet in one tab order (#115), with the album's facts under its summary (#120), an easier Log a play (#116), a release date for pre-orders (#75) and + Want filling in the copy from the research (#67, #74); lookups that start sooner from chat (#112), stop retrying what they can't find (#91) and look a retitled record up again (#94); and wall messages as a toast (#68).
 Done in v0.9.5, the fourth 1.0 beta: the page rebuilt on React and appica-ui at full parity (#60), with a link list of where to buy each copy you want (#58), a warmer light mode with a Photo strength slider (#72), and a sync marked from chat that starts on its own.
@@ -26,7 +27,7 @@ Each item below is a [GitHub issue labeled enhancement](https://github.com/ober3
 
 ## 1.0
 
-The [1.0 milestone](https://github.com/ober37/vinyl-wall/milestone/1) has shipped in betas: the first round in v0.9.0, the 1.0 beta, four small, page-only additions in v0.9.3, and the record sheet with About, the copies you want and research in your Claude chat in v0.9.4, the third beta, the rebuilt page in v0.9.5, the fourth, your shops and the reorganized record sheet in v0.9.6, the fifth, and every pressing of an album on one record in v0.9.7, the sixth. 1.0.0 follows once beta feedback is in.
+The [1.0 milestone](https://github.com/ober37/vinyl-wall/milestone/1) has shipped in betas: the first round in v0.9.0, the 1.0 beta, four small, page-only additions in v0.9.3, and the record sheet with About, the copies you want and research in your Claude chat in v0.9.4, the third beta, the rebuilt page in v0.9.5, the fourth, your shops and the reorganized record sheet in v0.9.6, the fifth, and every pressing of an album on one record in v0.9.7, the sixth. 1.0.0 completed it with sightings and the fixes from a pre-1.0 review.
 
 ### Listening insights (#6)
 Most played, last spun, and stylus hours by record, from the existing play log.
@@ -59,10 +60,10 @@ On the roadmap, not scheduled for a release ([milestone](https://github.com/ober
 ### Local record shops: "it's in stock near you" (#1)
 Many independent shops publish their inventory online, and several run the same storefront software, with product pages addressed by barcode (for example `…/UPC/093624843276`). That makes one integration cover many shops.
 
-- **Your shops:** a short list in Settings (name and website) of the record shops you visit.
-- **Matching:** each hunt record gets its target pressing's barcode from its Discogs release (Discogs lists barcodes), so the check looks for the exact pressing, not just the album.
+Already done: your shops in Settings (#59, #79) and each copy's barcodes from its Discogs release, linking a shop's barcode page to the exact pressing (#88). What's left is the stock check:
+
 - **Checking:** the background task looks up each wanted barcode at each shop, either when you ask or on a gentle weekly schedule, and records price and availability.
-- **On the wall:** a tag on the sleeve ("In stock at your shop · $39.98") and a line in the record's Find it section with a link to the shop's page.
+- **On the wall:** a tag on the sleeve ("In stock at your shop · $39.98") and a line in the record's Search elsewhere with a link to the shop's page.
 - **Care points:** respect each site's terms and keep requests light; treat listings as "call to confirm"; fall back to a title search for shops without barcode pages.
 
 ### Price watch for the hunt (#2)

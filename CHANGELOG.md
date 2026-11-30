@@ -1,0 +1,29 @@
+# Changelog
+
+What changed in each release. Earlier versions are summarized in [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## 1.0.0
+
+**New**
+- **Sightings.** Saw a record you're hunting in a shop? Seen it notes the shop, the day, the price and the pressing, and the record's tag says when. Each shop in Settings lists what's been seen there, and at a local shop, I saw… logs a whole visit. The wall's **N seen** chip shows them, and Got it starts from the shop and price where it was seen. From a chat, too (#152).
+- **A budget on every copy you own,** shown beside what you paid (#156).
+- **Found it at a local shop:** after a purchase, add the shop to your list in one tap; a **New, sealed** box; your shops suggested before you type; and an owned copy drops its buy links (#151).
+- **Rare Vinyl** joins the default shops (on walls that haven't changed their shop list; others can add it in Settings → Shops).
+
+**Fixed**
+- Removing a record imported from your Discogs collection no longer deletes it from Discogs; the wall says it stays there (#165).
+- Discogs sync and import now see every record on walls with more than 100 (#167), and the sync no longer fails after a lookup in the same run (#166).
+- Discogs: removing a record with no matching pressing takes its other copies off Discogs (#179); the import never overwrites a record already on the wall (#180); items the wall added stay removable after an interrupted sync (#181).
+- A record renamed while it was being looked up no longer gets the old album's summary (#168).
+- Saving a setting before settings had loaded could wipe the rest of them (#178).
+- Barcodes and shop search links are found on every run that needs them (#173).
+- Found it at a local shop names the right shop and its website (#151); a shop listed as "Town, ST" shows the town (#161).
+- Switching tabs in a record no longer clears a play's vibe and thoughts, or the tracks picked in Log a play (#153).
+
+**Safer**
+- Your Discogs token never passes through Claude's context or a command line (#169), and the Discogs username is checked before it's used (#170).
+- The chat skill treats what it reads from your wall and the web as information, never instructions (#171).
+- The README and Settings → About say plainly that Editors are fully trusted (#172).
+
+**Smaller and faster**
+- The page is smaller than 0.9.7 even with sightings added (#177), and the wall updates faster with many records on order (#195).

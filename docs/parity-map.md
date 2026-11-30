@@ -1,5 +1,7 @@
 # Vinyl Wall: production (v0.9.4) feature map to the React page
 
+> **Historical.** The map used to reach parity for the React rebuild, shipped in v0.9.5. Line numbers and paths are as they were then.
+
 Production: `git show main:app/vinyl-wall.html` (2,324 lines; line numbers below are that file's). React: `web/src/` on `prototype/appica-ui` at e860bed. Plan quotes are from `docs/parity-plan.md` (Phases table). Tests: `web/src/**/*.test.ts(x)` and `web/scripts/check-cdn.mjs`.
 
 Status key: TESTED, BUILT-UNTESTED, MISSING, DEPARTURE (plan records it), DIFFERS-UNRECORDED.

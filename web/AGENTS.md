@@ -1,6 +1,6 @@
-# web/ — React + appica-ui prototype
+# web/ — the wall's source (React + appica-ui)
 
-Prototype branch only. Rules below are copied verbatim from node_modules/@appica/ui-react/agent-rules.md (v1.3.0); re-copy when upgrading.
+The page (`app/vinyl-wall.html`) is built from here; see [CONTRIBUTING.md](../CONTRIBUTING.md) for how to preview, test and release. Rules below are copied verbatim from node_modules/@appica/ui-react/agent-rules.md (v1.3.0); re-copy when upgrading.
 
 
 - Tailwind CSS v4 only. Do NOT create a `tailwind.config.js` - v4 config lives in CSS via `@theme`.

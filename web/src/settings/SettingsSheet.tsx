@@ -412,7 +412,8 @@ export function SettingsSheet({ open, at, onClose }: { open: boolean; at?: 'top'
                     </p>
                     <p className="text-foreground-muted text-sm">
                       Anyone you share this wall with can see everything on it, prices, orders and notes included. Only you and people you make Editors can
-                      change it.
+                      change it. Editors can also change the page and the tools that use your Discogs connection, so only make someone an Editor if you'd
+                      trust them with your Discogs account.
                     </p>
                     <p className="text-foreground-muted font-mono text-xs">Vinyl Wall {APP_VERSION}</p>
                   </Fieldset>

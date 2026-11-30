@@ -1,5 +1,7 @@
 # React + appica-ui rebuild: plan to parity
 
+> **Historical.** The rebuild was completed and shipped in v0.9.5 (2026-10-25); the page is now built from `web/` on `main`. Kept for the record; sizes and branch names below are as they were then.
+
 The plan for rebuilding Vinyl Wall on React 19 and [appica-ui](https://github.com/appica-dev/appica-ui), on the
 `prototype/appica-ui` branch. It started as an experiment in moving a UX onto an agent-friendly React component system,
 and is now going to full parity with the plain-JS page (v0.9.4). **1.0 on `main` is paused until this lands or is dropped.**

@@ -4,7 +4,7 @@ A record wall for your vinyl collection, built to run in [Claude](https://claude
 
 Your records hang on a rack with their real album covers. Keep a wishlist of the ones you're hunting, track orders on the way, write notes and a listening log for each album, and log wear on your turntable, cartridge and stylus. Optionally, keep it all in sync with your Discogs collection and wantlist.
 
-**0.9.7 is the latest 1.0 beta: every pressing of an album on one record.** Everything planned for 1.0 is in. Try it and [tell us what works and what doesn't](https://github.com/ober37/vinyl-wall/issues/new/choose) before 1.0.
+**Vinyl Wall 1.0 is here.** Something not working, or an idea? [Tell us](https://github.com/ober37/vinyl-wall/issues/new/choose).
 
 ![Vinyl Wall in dark mode](docs/screenshots/wall-dark.png)
 
@@ -12,31 +12,35 @@ Your records hang on a rack with their real album covers. Keep a wishlist of the
 
 Paste this into a new Claude conversation:
 
-> Set up a Vinyl Wall for me by following the instructions at https://raw.githubusercontent.com/ober37/vinyl-wall/v0.9.7/SETUP.md
+> Set up a Vinyl Wall for me by following the instructions at https://raw.githubusercontent.com/ober37/vinyl-wall/v1.0.0/SETUP.md
 
-Claude publishes the wall as your own private page, creates the background task that finds covers and syncs Discogs, and walks you through the rest. It takes a few minutes. Your records, notes and settings belong to your account only; nothing is shared with this project. If you share your wall, people can see everything on it, prices, orders and notes included, but only you and people you make Editors can change it.
+Claude publishes the wall as your own private page, creates the background task that finds covers and syncs Discogs, and walks you through the rest. It takes a few minutes. Your records, notes and settings belong to your account only; nothing is shared with this project. To find covers, details and shop listings, album titles and artists are sent to the lookup services below and to your shops' websites. If you share your wall, people can see everything on it, prices, orders and notes included, but only you and people you make Editors can change it.
 
-**Updating.** When a new version is out, a dot appears on the wall's Settings button and Settings says an update is available. Settings shows a sentence to send Claude, with a Copy button; paste it into a chat and Claude updates the wall. Your records and settings stay as they are. (Walls set up before in-app updates existed need one manual update: ask Claude *"Update my Vinyl Wall using https://raw.githubusercontent.com/ober37/vinyl-wall/v0.9.7/SETUP.md"*, with the newest version number.)
+**Editors are fully trusted.** An Editor can change the page and the tools its background task runs, which also use your Discogs connection. Only make someone an Editor if you'd trust them with your Discogs account.
 
-### What your Claude setup needs
+**Updating.** When a new version is out, a dot appears on the wall's Settings button and Settings says an update is available. Settings shows a sentence to send Claude, with a Copy button; paste it into a chat and Claude updates the wall. Your records and settings stay as they are. (Walls set up before in-app updates existed need one manual update: ask Claude *"Update my Vinyl Wall using https://raw.githubusercontent.com/ober37/vinyl-wall/v1.0.0/SETUP.md"*, with the newest version number.)
 
-- Published pages (artifacts) with saved data and runtime capabilities
-- Scheduled tasks (the wall starts its background task on demand; it doesn't run on a timer)
-- Code execution with web access to `raw.githubusercontent.com`, Deezer, iTunes, MusicBrainz and Discogs
+### What you need
 
-If something's missing, Claude tells you before building anything.
+Your Claude needs to be able to do four things. Setup checks what it can first and, if something's missing, tells you before building anything.
+
+- **Publish pages** (artifacts) that keep their own data.
+- **Create a background task.** The wall starts it only when there's something to do (covers to find, a Discogs sync); it doesn't run on a timer. Its runs use your own Claude usage.
+- **Run code with web access** to `raw.githubusercontent.com` and `api.github.com` (setup and updates), MusicBrainz, Cover Art Archive, Wikipedia, Wikidata, Deezer and iTunes (covers and album info), Discogs (if you connect it) and your shops' own websites.
+- **Open the page in a browser that can reach `cdn.jsdelivr.net`**, where the wall's interface loads from.
 
 ## Features
 
-- **The wall.** Every record hangs on the wall, from iron rings on a weathered barnwood plank, wooden pegs, push pins on cork, or floating (Settings → Hanging): what you own, then orders on the way by expected arrival, then the hunt by priority. Tags show each record's status, and tapping the counts under the title filters the wall to one or more of them. Search by title, artist, label or year to find a record fast. Open a sleeve for its record sheet: the album and artist from Wikipedia with the artist's official links, every pressing you have or want, and its listening, notes and research in tabs.
-- **The hunt.** A wishlist with priorities (Top want, Want, Someday) and the copies you want, each a pressing with its own budget, the shop pages that sell it, and its release date if it's a pre-order. Your shops, local and online (Settings → Shops; Revolver, Amazon, Rare Vinyl, Discogs Marketplace and eBay to start), each one click from a record, searching for the album or, by barcode, the exact pressing. Research in your Claude chat checks your shops first, searches the web and saves what it finds to the record; pin what's worth keeping.
+- **The wall.** Every record hangs on the wall, from iron rings on a weathered barnwood plank, wooden pegs, push pins on cork, or floating (Settings → Wall → Hanging): what you own, then orders on the way by expected arrival, then the hunt by priority. Tags show each record's status, and tapping the counts under the title filters the wall to one or more of them. Search by title, artist, label or year to find a record fast. Open a sleeve for its record sheet: the album and artist from Wikipedia with the artist's official links, every pressing you have or want, and its listening, notes and research in tabs.
+- **Just ask Claude.** Save the Vinyl Wall skill to your Claude account (setup offers it), and your wall is part of your Claude chats. Add a record from a photo of the sleeve, say an order arrived, note a record you saw in a shop, research a pressing and save what you found to the record, find record shops near you, or merge two records of one album. A record's Research tab gives you a ready-made prompt to start from.
+- **The hunt.** A wishlist (tagged Wanted on the wall) with priorities (Top want, Want, Someday) and the copies you want, each a pressing with its own budget, the shop pages that sell it, and its release date if it's a pre-order. Your shops, local and online (Settings → Shops; Revolver, Amazon, Rare Vinyl, Discogs Marketplace and eBay to start), each one click from a record, searching for the album or, by barcode, the exact pressing. Research in your Claude chat checks your shops first, searches the web and saves what it finds to the record; pin what's worth keeping.
 - **Automatic details.** Add just an artist and album: the cover, year, label and runtime are looked up for you.
-- **Your copies.** Every pressing of an album you own lives on one record, each with its grades, catalog number, matrix/runout, where you bought it, what you paid, and its own tracklist and runtime. Own one pressing while you hunt for or order another.
+- **Your copies.** Every pressing of an album you own lives on one record, each with its grades, catalog number, matrix/runout, where you bought it, what you paid, and its own tracklist and runtime. Own one pressing while you hunt for or order another, and see what you paid beside your budget for each.
+- **Sightings.** Saw a record you're hunting in a shop? Seen it notes the shop, the day, the price and the pressing, and the record's tag says when. Each shop in Settings lists what's been seen there, and at a local shop, I saw… logs a whole visit.
 - **Orders.** Store, order number, status, expected date, carrier and tracking link, for a new record or another pressing of one you own. "It arrived" moves it to the wall.
 - **Listening log.** Log a whole album, one side or a few tracks, on the copy you played, with a note and a vibe. Plays, hours and badges for your most played records, plus dated notes per record.
 - **Equipment.** Turntables, cartridges, styluses, speakers and more, grouped into setups (e.g. Office, Living room) with shared gear. Plays add hours to the right gear; styluses warn you as they approach their rated life.
 - **Discogs sync (optional).** Owned records go to your Discogs collection with grades and notes; the hunt and orders go to your wantlist. Already on Discogs? Import your collection and wantlist in one tap.
-- **From a chat.** Save the Vinyl Wall skill to your Claude account, then add records from photos of the sleeve, research a pressing, find record shops near you, or merge two records of one album.
 - **Your library in a file.** Export everything to a file, and import it into a wall.
 - **Make it yours.** Rename the wall and pick a background: photos of a listening room, record shops, a coffee shop or a tavern, softened as much as you like, or patterns like speaker grille and walnut paneling. Or upload your own.
 - **Easy updates.** Settings tells you when a new version is out and what to send Claude.
@@ -49,7 +53,9 @@ If something's missing, Claude tells you before building anything.
 
 ## Problems and ideas
 
-[Open an issue](https://github.com/ober37/vinyl-wall/issues/new/choose) to report something that isn't working or suggest an idea. There's also a link at the bottom of the wall's Settings. Issues are public, so never include your Discogs token.
+[Open an issue](https://github.com/ober37/vinyl-wall/issues/new/choose) to report something that isn't working or suggest an idea. There's also a link in the wall's Settings → About. Issues are public, so never include your Discogs token.
+
+**Removing a wall.** Ask Claude *"Remove my Vinyl Wall using https://raw.githubusercontent.com/ober37/vinyl-wall/v1.0.0/SETUP.md"*. It deletes the background task and, if you want, the page. If you connected Discogs, revoke your token there too.
 
 ## Your Discogs token
 
@@ -82,5 +88,5 @@ The sync only writes to *your* collection and wantlist, and the import only adds
 
 - **Code** (everything except the photos): [MIT](LICENSE).
 - **Background photos** in `app/backgrounds/`: **non-commercial use only**. See [NOTICE.md](NOTICE.md). If you use this project commercially, replace them.
-- Album information and cover art come from Deezer, iTunes and MusicBrainz / Cover Art Archive, and remain their owners' property.
+- Album information and cover art come from Deezer, iTunes and MusicBrainz / Cover Art Archive, and remain their owners' property. Album and artist summaries are based on [Wikipedia](https://www.wikipedia.org) (CC BY-SA), with artist links from [Wikidata](https://www.wikidata.org).
 - Vinyl Wall isn't affiliated with Anthropic or Discogs.

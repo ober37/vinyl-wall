@@ -1,6 +1,6 @@
 ---
 name: vinyl-wall
-description: Add, update or research records on the person's Vinyl Wall (a published artifact) from a chat, often from photos of the record. Use whenever they ask to add, hang, log or change a record, an order or a wanted album on their wall, or to research one of its records and save what you found, or to merge two records of one album. Also use it to add, find or change the record shops the wall checks first ("find record shops near me").
+description: Add, update or research records on the person's Vinyl Wall (a published artifact) from a chat, often from photos of the record. Use whenever they ask to add, hang, log or change a record, an order or a wanted album on their wall, or to research one of its records and save what you found, or to merge two records of one album, or to note an album they saw in a shop. Also use it to add, find or change the record shops the wall checks first ("find record shops near me").
 ---
 
 # Adding records to a Vinyl Wall
