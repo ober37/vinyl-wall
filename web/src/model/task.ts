@@ -1,6 +1,7 @@
 // The background task's side of the page, as in app/vinyl-wall.html: what's waiting for it (sent as the start message),
 // whether a run is under way, and the update check.
 import type { Rec } from './record'
+import { shopsOf } from './shops'
 
 export type Settings = Record<string, unknown> & {
   taskId?: string
@@ -35,6 +36,8 @@ export const RELOOK_ABOUT = { aboutAt: '', aboutV: 0 }
 // waiting for the task: a cover or details (needsEnrich) or album info
 export const lookingUp = (r: Rec) => !r.example && !r.deleted && (!!r.needsEnrich || aboutPending(r))
 
+// shop_search.py's SEARCH_RETRY_DAYS
+export const SEARCH_RETRY_MS = 30 * 86400000
 // what's waiting; `fresh` leaves out records a run already tried (still no cover or runtime)
 export function pendingParts(records: Rec[], s: Settings, fresh: boolean, now = Date.now()): string[] {
   const dz = s.discogs || {}
@@ -49,6 +52,9 @@ export function pendingParts(records: Rec[], s: Settings, fresh: boolean, now = 
   const sync = records.filter((r) => !r.example && (r.needsSync || r.deleted || !r.discogsSync)).length
   if (now - (s.update?.checkedMs || 0) > 24 * 3600000) w.push('check for a newer release (Part E)')
   if (sync && dz.status === 'ok') w.push(`sync ${sync} record${sync > 1 ? 's' : ''} to Discogs (Part C)`)
+  // a shop with a website and no search link, not tried in the last 30 days (shop_search.py's due) (#173)
+  const shops = shopsOf(s).filter((x) => x.url && !x.search && !(typeof x.searchTried === 'number' && now - x.searchTried <= SEARCH_RETRY_MS)).length
+  if (shops) w.push(`find search links for ${shops} shop${shops > 1 ? 's' : ''} (Part S)`)
   return w
 }
 export function pendingWork(records: Rec[], s: Settings): string {

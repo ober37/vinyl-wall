@@ -29,6 +29,9 @@ const day = (d: unknown) => {
   return longDate(`${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`)
 }
 
+const USERNAME = /^[A-Za-z0-9_.-]{1,64}$/
+const BAD_USERNAME = 'A Discogs username uses only letters, numbers, dots, dashes and underscores.'
+
 // an update is offered only on the owner's own wall with background updates set up (production's updateState)
 export function useUpdateAvailable() {
   const { canEdit, hasMcp, settings } = useRuntime()
@@ -115,6 +118,9 @@ function DiscogsSection({ focus }: { focus?: boolean }) {
   const typeUser = (u: string) => {
     setUser(u)
     clearTimeout(userTimer.current)
+    // it goes into the background task's commands, so only what a Discogs username can be (#170)
+    if (u.trim() && !USERNAME.test(u.trim())) return setStatus(BAD_USERNAME)
+    setStatus('')
     userTimer.current = setTimeout(() => {
       saveSettings({ discogs: { username: u.trim(), ...(dz.hasToken ? { status: 'pending' } : {}) } })
       if (dz.hasToken) fireTask()
@@ -126,6 +132,7 @@ function DiscogsSection({ focus }: { focus?: boolean }) {
     const v = token.trim()
     if (!/^[A-Za-z0-9]{20,64}$/.test(v)) return setStatus("That doesn't look like a Discogs token. It should be a long string of letters and numbers.")
     if (!user.trim()) return setStatus('Add your Discogs username first.')
+    if (!USERNAME.test(user.trim())) return setStatus(BAD_USERNAME)
     setStatus('Saving…')
     try {
       await saveToken(v)
