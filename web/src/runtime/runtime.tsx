@@ -122,7 +122,8 @@ export function RuntimeProvider({ claude, children }: { claude: Window['claude']
   const [hasDownloads, setHasDownloads] = useState(false)
   const writing = useRef<Promise<unknown>>(Promise.resolve())
   const settingsWriting = useRef<Promise<unknown>>(Promise.resolve())
-  const settingsExist = useRef(false)
+  // null until a snapshot says: only a doc known to be missing is written whole, so an unloaded one is never wiped (#178)
+  const settingsExist = useRef<boolean | null>(null)
   const gearWriting = useRef<Promise<unknown>>(Promise.resolve())
   // the gear as the page has it, writes included; a snapshot taken while gear writes wait is held until they're done
   // (production's pendingGear), so it can't undo one that hasn't been written yet
@@ -205,7 +206,7 @@ export function RuntimeProvider({ claude, children }: { claude: Window['claude']
     const next = settingsWriting.current.then(async () => {
       try {
         const ref = db.current!.doc('settings/site')
-        if (settingsExist.current) await ref.update(patch)
+        if (settingsExist.current !== false) await ref.update(patch)
         else {
           await ref.set({ ...live.current.settings, ...patch })
           settingsExist.current = true
@@ -477,9 +478,11 @@ export function RuntimeProvider({ claude, children }: { claude: Window['claude']
         let synced = false
         let adopted = false // in the Discogs collection before the wall: the sync leaves it there (#165)
         return queue(id, (r) => {
-          const dz = r.discogsSync as { rid?: unknown; adopted?: unknown } | undefined
+          const dz = r.discogsSync as { rid?: unknown; adopted?: unknown; copyRids?: unknown[]; ownedInsts?: unknown[]; instanceId?: unknown } | undefined
           adopted = !!dz?.adopted
-          return (synced = !!dz?.rid) ? { deleted: true } : 'delete'
+          // anything the wall put on Discogs, even with no match for the record's own release (#179)
+          synced = !!(dz?.rid || dz?.copyRids?.length || dz?.ownedInsts?.length || dz?.instanceId)
+          return synced ? { deleted: true } : 'delete'
         }, true, 'remove it').then((ok) => {
           if (ok && synced) setNotice(adopted ? 'Removed. It stays in your Discogs collection.' : 'Removed. Taking it off Discogs too.')
           return ok

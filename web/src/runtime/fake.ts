@@ -22,11 +22,12 @@ export function fakeClaude(
   seed: { records: Data; docs?: Data; collections?: Record<string, Data>; assets?: string[] },
   // oldRuntime: a wall published on an earlier runtime, whose user capability has no can()
   // failCreate: the first set() of a new record fails (then succeeds); assets: uploads work, fail, or aren't there
-  // failLoad: the records never load
+  // failLoad: the records never load; failSettingsLoad: settings/site never loads (its listener fails)
   opts: {
     canWrite?: boolean | null
     failWrites?: boolean
     failLoad?: boolean
+    failSettingsLoad?: boolean
     userId?: string
     mcp?: 'ok' | 'denied' | 'none'
     oldRuntime?: boolean
@@ -83,7 +84,8 @@ export function fakeClaude(
       if (store[c]) delete store[c][id]
       fireAll()
     },
-    onSnapshot(next: (s: ReturnType<typeof snapOf>) => void) {
+    onSnapshot(next: (s: ReturnType<typeof snapOf>) => void, fail?: (e: { code?: string; message: string }) => void) {
+      if (opts.failSettingsLoad && c === 'settings') return void queueMicrotask(() => fail?.({ code: 'unavailable', message: 'Unavailable' })), () => {}
       const fire = () => queueMicrotask(() => listeners.has(fire) && next(snapOf(c, id)))
       listeners.add(fire)
       fire()

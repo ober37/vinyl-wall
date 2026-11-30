@@ -144,6 +144,16 @@ describe('back to 0.9.4', () => {
     expect(await screen.findByText('Removed. Taking it off Discogs too.')).toBeTruthy()
   })
 
+  it('leaves a record with no Discogs match but copies on Discogs for the sync to clean up (#179)', async () => {
+    const { user, fake } = setup((s) => Object.assign(s.records.r6, { discogsSync: { state: 'no-match', copyRids: [555] } }))
+    await open(user, 'Pet Sounds')
+    await user.click(screen.getAllByRole('button', { name: 'Edit' })[0])
+    await user.click(screen.getByRole('button', { name: 'Remove from the wall…' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
+    expect(await screen.findByText('Removed. Taking it off Discogs too.')).toBeTruthy()
+    expect(fake.store.records.r6).toMatchObject({ deleted: true })
+  })
+
   it('says an item that was in the Discogs collection before the wall stays there (#165)', async () => {
     const { user } = setup((s) => Object.assign(s.records.r6, { status: 'own', discogsSync: { rid: 123, instanceId: 5, adopted: true } }))
     await open(user, 'Pet Sounds')

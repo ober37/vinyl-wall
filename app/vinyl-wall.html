@@ -1573,7 +1573,7 @@ function RuntimeProvider({ claude, children }) {
 	const [hasDownloads, setHasDownloads] = useState(false);
 	const writing = useRef(Promise.resolve());
 	const settingsWriting = useRef(Promise.resolve());
-	const settingsExist = useRef(false);
+	const settingsExist = useRef(null);
 	const gearWriting = useRef(Promise.resolve());
 	const gearLive = useRef([]);
 	const gearPending = useRef(0);
@@ -1661,7 +1661,7 @@ function RuntimeProvider({ claude, children }) {
 		const next = settingsWriting.current.then(async () => {
 			try {
 				const ref = db.current.doc("settings/site");
-				if (settingsExist.current) await ref.update(patch);
+				if (settingsExist.current !== false) await ref.update(patch);
 				else {
 					await ref.set({
 						...live.current.settings,
@@ -1928,7 +1928,8 @@ function RuntimeProvider({ claude, children }) {
 			return queue(id, (r) => {
 				const dz = r.discogsSync;
 				adopted = !!dz?.adopted;
-				return (synced = !!dz?.rid) ? { deleted: true } : "delete";
+				synced = !!(dz?.rid || dz?.copyRids?.length || dz?.ownedInsts?.length || dz?.instanceId);
+				return synced ? { deleted: true } : "delete";
 			}, true, "remove it").then((ok) => {
 				if (ok && synced) setNotice(adopted ? "Removed. It stays in your Discogs collection." : "Removed. Taking it off Discogs too.");
 				return ok;

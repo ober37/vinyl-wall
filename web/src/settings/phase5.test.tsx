@@ -36,6 +36,14 @@ const openChooser = async (user: ReturnType<typeof userEvent.setup>, sheet: HTML
 afterEach(() => localStorage.clear())
 
 describe('Settings: how the wall looks', () => {
+  it('keeps the rest of settings when one is saved before settings have loaded (#178)', async () => {
+    const { user, site } = setup({ title: 'Old', shops: [{ id: 'x', name: 'X', kind: 'online' }] }, { failSettingsLoad: true })
+    const sheet = await openSettings(user)
+    await user.type(within(sheet).getByRole('textbox', { name: 'Title' }), 'Back Room')
+    await waitFor(() => expect(site().title).toContain('Back Room'))
+    expect(site()).toMatchObject({ taskId: 't1', shops: [{ id: 'x' }] })
+  })
+
   it('saves the title as it is typed and the wall shows it', async () => {
     const { user, site } = setup()
     const sheet = await openSettings(user)
