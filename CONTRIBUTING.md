@@ -25,6 +25,7 @@ The page can't reach outside websites. Anything that needs the network (covers, 
 - **Nothing personal in the repo or in issues.** No wall URLs, task ids, usernames, collections or tokens. Use the sample data in `dev/mock.js`.
 - **Never rewrite a person's data in an update.** Changes to stored data go in a numbered data upgrade in SETUP.md (`dataVersion`), safe to re-run.
 - **Keep the page one file.** Markup, styles and script stay in `app/vinyl-wall.html`.
+- **The page stays under 600 KB.** That's a ceiling, not a budget to raise (`web/scripts/check-cdn.mjs`): a feature that needs room makes it.
 
 ## Testing a change
 

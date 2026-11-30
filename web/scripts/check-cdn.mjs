@@ -24,6 +24,8 @@ const html = readFileSync(join(import.meta.dirname, '../dist/index.html'))
 // 552 KB to 562 KB).
 // 600 KB from #152 (sightings: Seen it, the sheet's list, the seen chip, a shop's Seen here and I saw… took the page from
 // 572 KB to 586 KB).
+// 600 KB is the ceiling (#177): don't raise it again; make room instead. The CSS is minified (vite.config.ts's
+// cssMinify and cssLines), which took the page from 587 KB to 557 KB.
 // The import map is one long line of URLs, so it's left out of the line check.
 const BUDGET = { kb: 600, line: 1600, files: 1150, seconds: 10 }
 const fail = []
@@ -33,7 +35,8 @@ console.log(`page: ${kb} KB, longest line ${line} characters`)
 if (kb > BUDGET.kb) fail.push(`page is ${kb} KB, over the ${BUDGET.kb} KB budget`)
 if (line > BUDGET.line) fail.push(`a line is ${line} characters, over the ${BUDGET.line} budget`)
 // vite.config.ts's noColorFallbacks keeps only the color-mix() copy of each colour
-if (html.includes('@supports (color: color-mix') || /^(\s+)([-\w]+): (?:(?!color-mix)[^;\n])*;\n\1\2: [^;\n]*color-mix/m.test(html))
+// (the CSS is minified one declaration a line, so a copy reads `prop:plain;` then `prop:color-mix(…)`)
+if (/@supports ?\(color: ?color-mix/.test(html) || /^([-\w]+):(?:(?!color-mix)[^;\n])*;\n\1:[^;\n]*color-mix/m.test(html))
   fail.push('the page still has older-browser colour copies')
 const server = createServer((req, res) => {
   if (req.url === '/' || req.url === '/index.html') return res.writeHead(200, { 'Content-Type': 'text/html' }).end(html)

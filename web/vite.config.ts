@@ -40,8 +40,8 @@ const backgrounds = () => ({
 
 // React and appica load from jsdelivr through the import map in cdn-lock.json (scripts/cdn-lock.mjs): appica, Base UI
 // and the rest as their own published files, one URL per file, so every part shares one copy of each library's state
-// (#60). The page holds only the app's own code and stays readable for SETUP, which has Claude read it before publishing
-// it. Those files are written for bundlers and read process.env.NODE_ENV, so the page defines it first.
+// (#60). The page holds only the app's own code, its script readable (its CSS minified, #177) for SETUP, which has Claude
+// read it before publishing it. Those files are written for bundlers and read process.env.NODE_ENV, so the page defines it first.
 // BUNDLE=1 builds the fallback instead: one self-contained file with everything inlined.
 const cdn = () => ({
   name: 'cdn-import-map',
@@ -84,6 +84,33 @@ const noColorFallbacks = () => ({
     }
   },
 })
+// cssMinify prints all the CSS on one line; SETUP has Claude read the page, whose reads cut long lines, so break it after
+// each rule and declaration again (outside strings and brackets): about a byte a line, still a third smaller (#177)
+export function cssLines(css: string) {
+  let out = '', quote = '', depth = 0
+  for (const c of css) {
+    out += c
+    if (quote) { if (c === quote) quote = '' }
+    else if (c === '"' || c === "'") quote = c
+    else if (c === '(') depth++
+    else if (c === ')') depth--
+    else if (!depth && (c === '}' || c === ';')) out += '\n'
+  }
+  return out
+}
+const shortLines = () => ({
+  name: 'css-short-lines',
+  apply: 'build' as const,
+  enforce: 'post' as const,
+  generateBundle: {
+    order: 'post' as const, // after viteSingleFile has put the CSS in the page
+    handler(_: unknown, bundle: Record<string, { type: string; fileName: string; source?: string | Uint8Array }>) {
+      for (const f of Object.values(bundle))
+        if (f.type === 'asset' && f.fileName.endsWith('.html') && typeof f.source === 'string')
+          f.source = f.source.replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/g, (_m, a, css, z) => a + cssLines(css) + z)
+    },
+  },
+})
 const external = (id: string) => {
   if (!/^(react|react-dom|@appica\/ui-react)(\/|$)/.test(id)) return false
   if (!(id in lock.importMap.imports)) throw new Error(`${id} isn't in cdn-lock.json: run npm run cdn:lock`)
@@ -95,7 +122,8 @@ export default defineConfig(({ command }) =>
     ? { define, plugins: [react(), tailwindcss(), noColorFallbacks(), themeScript(), versionMeta(), backgrounds(), viteSingleFile()] }
     : {
         define,
-        plugins: [react(), tailwindcss(), noColorFallbacks(), themeScript(), versionMeta(), cdn(), viteSingleFile()],
-        build: { minify: false, rollupOptions: { external } },
+        plugins: [react(), tailwindcss(), noColorFallbacks(), themeScript(), versionMeta(), cdn(), viteSingleFile(), shortLines()],
+        css: { lightningcss: { targets: modern } },
+        build: { minify: false, cssMinify: 'lightningcss', rollupOptions: { external } },
       },
 )
