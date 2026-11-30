@@ -35,7 +35,7 @@ task = open(os.path.join(here, "..", "tasks", "background-task.md")).read()
 lists = [l for l in task.splitlines() if "`list`" in l]
 check("task: every `list` follows next_cursor", lists and all("next_cursor" in l for l in lists),
       [l[:60] for l in lists if "next_cursor" not in l])
-sync_dir = re.search(r"discogs_sync\.py (\S+)", task).group(1)
+sync_dir = re.search(r"discogs_sync\.py\.txt (\S+)", task).group(1)
 others = set(re.findall(r'out_dir "(<workdir>/[^"]+)"', task)) - {re.search(r'8\. [^\n]*out_dir "([^"]+)"', task).group(1)}
 check("task: the sync reads a records folder no other part lists into", sync_dir.endswith("/records") and
       sync_dir.rsplit("/", 1)[0] not in others, (sync_dir, others))
@@ -55,6 +55,25 @@ for name, doc in (("raw", {"token": "SENTINEL0123456789abcd"}), ("wrapped", {"ve
           and not [f for _, _, fs in os.walk(os.path.join(w, "secret")) for f in fs], (r.stdout, r.stderr))
 check("task: the Discogs username is checked and quoted before a shell command (#170)",
       task.count("DISCOGS_USER='<user>'") == 2 and "DISCOGS_USER=<user>" not in task and task.count("^[A-Za-z0-9_.-]{1,64}$") >= 2)
+# the scripts are published as tools/<name>.py.txt (#198): newer publishing tools refuse .py files. SETUP publishes
+# every script under app/tools that way, and the task reads and runs only those names
+setup_md = open(os.path.join(here, "..", "SETUP.md")).read()
+scripts = sorted(f[:-3] for f in os.listdir(os.path.join(here, "..", "app", "tools")) if f.endswith(".py"))
+published = sorted(re.findall(r'"tools/(\w+)\.py\.txt": \{"from": "app/tools/\1\.py"', setup_md))
+check("setup: every script is published as tools/<name>.py.txt", published == scripts, (published, scripts))
+check("setup and task: no tools/*.py path without .txt", not re.search(r'"tools/\w+\.py"', setup_md)
+      and not re.search(r"tools/\w+\.py(?!\.txt)", task), re.findall(r"tools/\w+\.py(?!\.txt)", task))
+check("task: reads each script it runs by its published name",
+      all(f'path "tools/{n}.py.txt"' in task for n in scripts) and all(f"<workdir>/tools/{n}.py.txt" in task for n in scripts))
+# python runs a script whatever its name: a .py.txt copy runs to the end (a shop that needs nothing: no network)
+import shutil
+tdir = tempfile.mkdtemp()
+tx = os.path.join(tdir, "shop_search.py.txt")
+shutil.copy(os.path.join(here, "..", "app", "tools", "shop_search.py"), tx)
+json.dump({"shops": [{"id": "a", "name": "A", "kind": "online", "url": "https://a.example/", "search": "https://a.example/s?q={q}"}]},
+          open(os.path.join(tdir, "site.json"), "w"))
+r = subprocess.run([sys.executable, "-I", tx, os.path.join(tdir, "site.json"), os.path.join(tdir, "out.json")], capture_output=True, text=True)
+check("a script runs under its .py.txt name", r.returncode == 0 and os.path.exists(os.path.join(tdir, "out.json")), r.stderr[-300:])
 both = tempfile.mkdtemp()
 for col, doc in (("records", "r1"), ("artists", "mb-1")):
     os.makedirs(os.path.join(both, col))

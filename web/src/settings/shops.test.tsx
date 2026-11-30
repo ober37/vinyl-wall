@@ -236,9 +236,9 @@ describe('Settings → Shops', () => {
     const listed = skill.split('## Their shops')[1].match(/```json\n([\s\S]*?)\n```/)![1]
     expect(JSON.parse(listed)).toEqual(DEFAULT_SHOPS)
     const task = readFileSync(`${import.meta.dirname}/../../../tasks/background-task.md`, 'utf8')
-    expect(task).toMatch(/path "tools\/shop_search\.py"/)
+    expect(task).toMatch(/path "tools\/shop_search\.py\.txt"/)
     const setup = readFileSync(`${import.meta.dirname}/../../../SETUP.md`, 'utf8')
-    expect(setup).toMatch(/"tools\/shop_search\.py": \{"from": "app\/tools\/shop_search\.py"/)
+    expect(setup).toMatch(/"tools\/shop_search\.py\.txt": \{"from": "app\/tools\/shop_search\.py"/)
   })
 
   it('drops what was found for a shop when its website changes, so it is found again', async () => {

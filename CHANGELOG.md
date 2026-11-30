@@ -2,6 +2,11 @@
 
 What changed in each release. Earlier versions are summarized in [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## 1.0.1
+
+**Fixed**
+- Updating to 1.0 failed with Claude's newer publishing tool, which won't take `.py` files. The background task's scripts are now published as `.py.txt`, so any Claude can install or update a wall (#198).
+
 ## 1.0.0
 
 **New**
