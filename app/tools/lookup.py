@@ -1125,6 +1125,15 @@ def save(work, g, *pairs):
         summaries(work)
 
 
+def dropped(work, coll, doc_id):
+    """A pass-1 write the batch dropped on a version conflict: its doc wasn't written, so pass 2 leaves it for the next
+    run instead of pinning to a version someone else's edit may have made (#168)."""
+    after = _json(os.path.join(work, "versions-after.json"), {"records": {}, "artists": {}})
+    after.setdefault(coll, {}).pop(doc_id, None)
+    json.dump(after, open(os.path.join(work, "versions-after.json"), "w"))
+    print(f"DROPPED {coll}/{doc_id}: it waits for the next run")
+
+
 def _artist_doc(a):
     data = {k: v for k, v in a.items() if k != "intro" and v not in (None, "", [])}
     data["fetchedAt"] = int(time.time() * 1000)
@@ -1166,10 +1175,10 @@ def summaries(work, g=None, claude_path=None):
     writes, add = _writer(os.path.join(work, f"g{g}", "summaries"), p["left"])
     for key, a in fjs[g]["artists"].items():
         s = ((arts.get(key) or {}).get("summary") or "").strip()
-        if a.get("intro") and s:
+        if a.get("intro") and s and ver["artists"].get(key):  # none when its facts write was dropped
             add("update", "artists", key, {"summary": s, "source": "claude"}, ver["artists"].get(key))
     for rid, f in fjs[g]["found"].items():
-        if f.get("summarise"):
+        if f.get("summarise") and ver["records"].get(rid):  # none when its facts write was dropped
             al, about = albums.get(rid) or {}, {}
             if (al.get("summary") or "").strip():
                 about.update(summary=al["summary"].strip(), source="claude", at=today)
@@ -1197,6 +1206,8 @@ if __name__ == "__main__":
         prefetch(args[0])
     elif cmd == "save":
         save(args[0], int(args[1]), *args[2:])
+    elif cmd == "dropped":
+        dropped(*args)
     elif cmd == "summaries":
         summaries(args[0], int(args[1]), args[2]) if len(args) > 1 else summaries(args[0])
     else:

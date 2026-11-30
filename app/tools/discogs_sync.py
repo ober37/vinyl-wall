@@ -372,7 +372,7 @@ def drop(rid, sync, wants):
         call("DELETE", f"/users/{USER}/wants/{rid}")
         wants.discard(rid)
     iid = (sync or {}).get("instanceId")
-    if iid:
+    if iid and not (sync or {}).get("adopted"):  # an item that was there before the wall stays (#165)
         for inst in instances(rid):
             if inst["instance_id"] == iid:
                 call("DELETE", f"/users/{USER}/collection/folders/{inst['folder_id']}/releases/{rid}/instances/{iid}")
@@ -411,6 +411,7 @@ def sync_one(d, wants, sync):
         else:
             drop(sync["rid"], sync, wants)
         sync.pop("instanceId", None)
+        sync.pop("adopted", None)  # it was about the old release's item (#165)
         if (d.get("status") or "own") == "own":
             take_over(sync, rid, d)
     status = d.get("status") or "own"
@@ -463,6 +464,8 @@ def now():
 
 
 def load(dirpath, versions):
+    if os.path.isdir(os.path.join(dirpath, "records")):  # a listing's folder: records only, never artists beside them (#166)
+        dirpath = os.path.join(dirpath, "records")
     docs = []
     for f in sorted(glob.glob(os.path.join(dirpath, "**", "*.json"), recursive=True)):
         with open(f) as fh:

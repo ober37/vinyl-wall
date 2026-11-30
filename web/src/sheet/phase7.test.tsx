@@ -144,6 +144,15 @@ describe('back to 0.9.4', () => {
     expect(await screen.findByText('Removed. Taking it off Discogs too.')).toBeTruthy()
   })
 
+  it('says an item that was in the Discogs collection before the wall stays there (#165)', async () => {
+    const { user } = setup((s) => Object.assign(s.records.r6, { status: 'own', discogsSync: { rid: 123, instanceId: 5, adopted: true } }))
+    await open(user, 'Pet Sounds')
+    await user.click(screen.getAllByRole('button', { name: 'Edit' })[0])
+    await user.click(screen.getByRole('button', { name: 'Remove from the wall…' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
+    expect(await screen.findByText('Removed. It stays in your Discogs collection.')).toBeTruthy()
+  })
+
   it('shows Looking it up… in the runtime field while a lookup waits', async () => {
     const { user } = setup((s) => Object.assign(s.records.r3, { needsEnrich: true }))
     await open(user, 'Blue Train')

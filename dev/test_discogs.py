@@ -30,6 +30,22 @@ hows = set(re.findall(r'return [^\n]*?, "([^"]+)"\s*$', src, re.M))
 auto = set(json.loads(re.search(r"AUTO_MATCH\s*=\s*(\[[^\]]*\])", page).group(1)))
 check("match: the wall's AUTO_MATCH lists every value the matcher writes", hows and hows <= auto, sorted(hows - auto) or hows)
 
+# --- the task prompt: every listing reads past the first page (#167), and the sync reads only its own records (#166)
+task = open(os.path.join(here, "..", "tasks", "background-task.md")).read()
+lists = [l for l in task.splitlines() if "`list`" in l]
+check("task: every `list` follows next_cursor", lists and all("next_cursor" in l for l in lists),
+      [l[:60] for l in lists if "next_cursor" not in l])
+sync_dir = re.search(r"discogs_sync\.py (\S+)", task).group(1)
+others = set(re.findall(r'out_dir "(<workdir>/[^"]+)"', task)) - {re.search(r'8\. [^\n]*out_dir "([^"]+)"', task).group(1)}
+check("task: the sync reads a records folder no other part lists into", sync_dir.endswith("/records") and
+      sync_dir.rsplit("/", 1)[0] not in others, (sync_dir, others))
+both = tempfile.mkdtemp()
+for col, doc in (("records", "r1"), ("artists", "mb-1")):
+    os.makedirs(os.path.join(both, col))
+    with open(os.path.join(both, col, doc + ".json"), "w") as fh:
+        json.dump({"id": doc, "version": 1, "data": {"title": "T", "artist": "A"}}, fh)
+check("sync: load reads only records, not artists listed beside them", [d[0] for d in S.load(both, {})] == ["r1"], S.load(both, {}))
+
 # --- import: an album's other wantlist pressings become its copies
 def rel(i, title, artist, lab="Apple", cat="PCS 7088"):
     return {"basic_information": {"id": i, "title": title, "artists": [{"name": artist}], "labels": [{"name": lab, "catno": cat}],
@@ -107,6 +123,26 @@ check("sync: the picked copy moves to the collection and off the wantlist",
 calls.clear()
 S.sync_one({**got, "deleted": True}, w, sync)
 check("sync: deleting the record takes its copies off the wantlist", ("DELETE", "/users/u/wants/1", None) in calls, calls)
+
+# --- an item that was in the collection before the wall (imported or found there, adopted) is never deleted (#165)
+S.instances = lambda rid: [{"instance_id": 555, "folder_id": 1}] if rid == 10 else []
+mine = {"title": "Rumours", "artist": "Fleetwood Mac", "status": "own", "discogsId": 10}
+calls.clear()
+S.sync_one({**mine, "deleted": True}, set(), {"state": "synced", "rid": 10, "where": "collection", "instanceId": 555, "adopted": True})
+check("sync: removing an imported record leaves its collection item", not any(c[0] == "DELETE" and "/collection/" in c[1] for c in calls), calls)
+calls.clear()
+relinked = {"state": "synced", "rid": 10, "where": "collection", "instanceId": 555, "adopted": True}
+S.sync_one({**mine, "discogsId": 99}, set(), relinked)
+check("sync: re-linking an imported record leaves its old collection item",
+      not any(c[0] == "DELETE" and "/collection/" in c[1] for c in calls), calls)
+check("sync: the item the wall then adds for the new release is the wall's, not adopted",
+      relinked.get("instanceId") == 77 and not relinked.get("adopted"), relinked)
+calls.clear()
+found = {}
+S.sync_one(mine, set(), found)
+check("sync: an item already in the collection is adopted, not added again",
+      found.get("adopted") is True and not any(c[0] == "POST" and c[1] == "/users/u/collection/folders/1/releases/10" for c in calls), (found, calls))
+S.instances = lambda rid: []
 
 # --- import: the notes the sync writes come back as the fields they came from (Discogs has no fields for them)
 def back(d, keys, read, write):

@@ -1678,8 +1678,13 @@ function RuntimeProvider({ claude, children }) {
 		mutate: (id, fn) => queue(id, fn, true),
 		remove: (id) => {
 			let synced = false;
-			return queue(id, (r) => (synced = !!r.discogsSync?.rid) ? { deleted: true } : "delete", true, "remove it").then((ok) => {
-				if (ok && synced) setNotice("Removed. Taking it off Discogs too.");
+			let adopted = false;
+			return queue(id, (r) => {
+				const dz = r.discogsSync;
+				adopted = !!dz?.adopted;
+				return (synced = !!dz?.rid) ? { deleted: true } : "delete";
+			}, true, "remove it").then((ok) => {
+				if (ok && synced) setNotice(adopted ? "Removed. It stays in your Discogs collection." : "Removed. Taking it off Discogs too.");
 				return ok;
 			});
 		},
