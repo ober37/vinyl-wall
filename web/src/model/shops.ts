@@ -93,7 +93,9 @@ export const reachOf = (s: Shop): [string, string][] =>
 export function shopWhere(s: Shop): string {
   if (s.kind === 'local' && s.place) {
     const p = s.place.split(',').map((x) => x.trim()).filter(Boolean)
-    return p.length > 2 ? p[p.length - 2] : p.length > 1 ? p[p.length - 1] : p[0]
+    // "Town, ST" (maybe with a ZIP) is the town; "street, Town" is the town (#161)
+    if (p.length === 2) return /^[A-Z]{2}(\s+\d{5}(-\d{4})?)?$/i.test(p[1]) ? p[0] : p[1]
+    return p.length > 2 ? p[p.length - 2] : p[0]
   }
   try {
     return new URL(s.url || s.search || '').hostname.replace(/^www\./, '')

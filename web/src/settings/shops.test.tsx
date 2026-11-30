@@ -88,6 +88,14 @@ describe('shops: the data', () => {
     expect(shopWhere(DEFAULT_SHOPS[1])).toBe('amazon.com')
   })
 
+  it('shows the town, not the state, for a "Town, ST" address (#161)', () => {
+    const at = (place: string) => shopWhere({ ...DUSTY, place })
+    expect(at('Chicago, IL')).toBe('Chicago')
+    expect(at('Chicago, IL 60622')).toBe('Chicago')
+    expect(at('1532 N Milwaukee Ave, Chicago')).toBe('Chicago')
+    expect(at('Chicago')).toBe('Chicago')
+  })
+
   it('splits a research line into its shop and result', () => {
     expect(shopLine('revolver: in stock', DEFAULT_SHOPS)).toMatchObject({ shop: { id: 'revolver' }, name: 'revolver', rest: 'in stock' })
     expect(shopLine('No colon here', DEFAULT_SHOPS)).toEqual({ name: '', rest: 'No colon here' })
