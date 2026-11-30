@@ -2,10 +2,10 @@
 
 These instructions are written for **Claude** to follow on behalf of the person who asked to set up (or update) a Vinyl Wall. If you are a person, you don't need to read this: paste the prompt from the [README](README.md) into Claude.
 
-Release: **v1.0.0**. All file links below point at this tag. Replace `v1.0.0` only if the person asks for a different version.
+Release: **v1.0.1**. All file links below point at this tag. Replace `v1.0.1` only if the person asks for a different version.
 
 ```
-BASE = https://raw.githubusercontent.com/ober37/vinyl-wall/v1.0.0
+BASE = https://raw.githubusercontent.com/ober37/vinyl-wall/v1.0.1
 ```
 
 ---
@@ -61,11 +61,11 @@ Publish `app/vinyl-wall.html` as a **new** artifact:
 - `files`:
   ```json
   {
-    "tools/discogs_sync.py": {"from": "app/tools/discogs_sync.py", "contentType": "text/plain"},
-    "tools/discogs_import.py": {"from": "app/tools/discogs_import.py", "contentType": "text/plain"},
-    "tools/lookup.py": {"from": "app/tools/lookup.py", "contentType": "text/plain"},
-    "tools/shop_search.py": {"from": "app/tools/shop_search.py", "contentType": "text/plain"},
-    "tools/barcodes.py": {"from": "app/tools/barcodes.py", "contentType": "text/plain"},
+    "tools/discogs_sync.py.txt": {"from": "app/tools/discogs_sync.py", "contentType": "text/plain"},
+    "tools/discogs_import.py.txt": {"from": "app/tools/discogs_import.py", "contentType": "text/plain"},
+    "tools/lookup.py.txt": {"from": "app/tools/lookup.py", "contentType": "text/plain"},
+    "tools/shop_search.py.txt": {"from": "app/tools/shop_search.py", "contentType": "text/plain"},
+    "tools/barcodes.py.txt": {"from": "app/tools/barcodes.py", "contentType": "text/plain"},
     "backgrounds/listening-room.jpg": "app/backgrounds/listening-room.jpg",
     "backgrounds/crate-digging.jpg": "app/backgrounds/crate-digging.jpg",
     "backgrounds/record-shop.jpg": "app/backgrounds/record-shop.jpg",
