@@ -247,4 +247,23 @@ check("relook: a typo fix that finds nothing keeps what was there", got["typo"][
       and not {"year", "label", "runtime", "coverAsset", "notes"} & set(d["typo"]) and d["typo"]["relook"] == L.DEL, (got["typo"], d["typo"]))
 check("relook: without it, a looked-up year and cover stay as before (#64)", "year" not in got["plain"]["fill"]
       and not got["plain"]["coverUrl"] and "coverAsset" not in d["plain"] and "relook" not in d["plain"], (got["plain"], d["plain"]))
+# a record whose pass-1 write was dropped on a version conflict (the owner renamed it meanwhile) gets no summary (#168)
+work = tempfile.mkdtemp()
+recs = {"kept": {"title": "a", "artist": "x"}, "renamed": {"title": "b", "artist": "x"}}
+sumf = lambda: {"needA": False, "needF": True, "fill": {}, "coverUrl": None, "summarise": True, "retry": False, "albumIntro": "An album."}
+json.dump({"groups": [list(recs)], "later": [], "left": 0, "artists": {},
+           "records": {rid: {"data": r, "version": 4} for rid, r in recs.items()}}, open(os.path.join(work, "plan.json"), "w"))
+os.makedirs(os.path.join(work, "g0"))
+json.dump({"found": {rid: sumf() for rid in recs}, "artists": {}}, open(os.path.join(work, "g0", "found.json"), "w"))
+json.dump({"albums": {rid: {"summary": "About " + rid} for rid in recs}}, open(os.path.join(work, "claude-0.json"), "w"))
+with contextlib.redirect_stdout(io.StringIO()):
+    L.save(work, 0)
+    L.dropped(work, "records", "renamed")
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf):
+    L.summaries(work, 0, os.path.join(work, "claude-0.json"))
+ws = json.loads(next(l for l in buf.getvalue().splitlines() if l.startswith("WRITES 0: ")).split(": ", 1)[1])
+recw = {w["doc_id"]: w for w in ws if w["collection"] == "records"}
+check("summaries: a record whose facts write was dropped gets none", "renamed" not in recw, ws)
+check("summaries: the others are written, pinned past their facts write", recw.get("kept", {}).get("if_version") == 5, ws)
 sys.exit(1 if fails else 0)

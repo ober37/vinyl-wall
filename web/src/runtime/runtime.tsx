@@ -475,8 +475,13 @@ export function RuntimeProvider({ claude, children }: { claude: Window['claude']
       remove: (id) => {
         // a record on Discogs is marked, so the task can take it off there too
         let synced = false
-        return queue(id, (r) => ((synced = !!(r.discogsSync as { rid?: unknown } | undefined)?.rid) ? { deleted: true } : 'delete'), true, 'remove it').then((ok) => {
-          if (ok && synced) setNotice('Removed. Taking it off Discogs too.')
+        let adopted = false // in the Discogs collection before the wall: the sync leaves it there (#165)
+        return queue(id, (r) => {
+          const dz = r.discogsSync as { rid?: unknown; adopted?: unknown } | undefined
+          adopted = !!dz?.adopted
+          return (synced = !!dz?.rid) ? { deleted: true } : 'delete'
+        }, true, 'remove it').then((ok) => {
+          if (ok && synced) setNotice(adopted ? 'Removed. It stays in your Discogs collection.' : 'Removed. Taking it off Discogs too.')
           return ok
         })
       },
