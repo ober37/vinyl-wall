@@ -210,6 +210,8 @@ describe('Settings: Discogs import and help', () => {
     expect(within(sheet).queryByText("Bring in what's already on Discogs")).toBeNull()
     await user.click(within(sheet).getByRole('tab', { name: 'About' }))
     expect(within(sheet).getByRole('link', { name: 'Tell us on GitHub' }).getAttribute('href')).toBe('https://github.com/ober37/vinyl-wall/issues/new/choose')
+    // Editors can change the page and the tools that use the Discogs connection (#172)
+    expect(within(sheet).getByText(/only make someone an Editor if you'd trust them with your Discogs account/)).toBeTruthy()
   })
 })
 

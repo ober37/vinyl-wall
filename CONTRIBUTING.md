@@ -10,26 +10,31 @@ Vinyl Wall runs inside Claude, so a one-off question or fix is something to ask 
 
 | Piece | What it does |
 |---|---|
-| `app/vinyl-wall.html` | The whole wall: one self-contained page published as a claude.ai artifact. It uses the artifact runtime (`window.claude.use(...)`): `db` (shared database), `user` (who's viewing), `assets` (cover and background uploads), `downloads` (hands the owner their exported library) and `mcp` (starts the background task with `fire_trigger`). |
-| Database | `records` (one doc per album), `settings/site` (title, background, `url` (the wall's own link, for the research prompt), `discogs`, `update`, `taskId`, `dataVersion`, `skillVersion`), `gear` and `setups` (equipment), `artists` (artist summaries and links the background task finds, shared by that artist's records), and the private `data/users/<id>/discogs` doc that holds the Discogs token. Only the owner and Editors can write (the `db` rules in SETUP.md step 3); everyone the wall is shared with can read the shared docs. |
-| `tasks/background-task.md` | The prompt of each owner's on-demand background task (a scheduled task with no schedule). Parts run in order: B verify Discogs, D import, A covers and details, C sync, E updates. The page starts it and says what's waiting (`pendingWork()`). |
+| `web/` | The page's source: React 19 and appica-ui ([web/AGENTS.md](web/AGENTS.md) has the component rules). `python3 dev/build_web.py` builds it into `app/vinyl-wall.html`. |
+| `app/vinyl-wall.html` | The whole wall: one page published as a claude.ai artifact, built from `web/` (never edited by hand). React and appica-ui load from jsdelivr through its import map (`web/cdn-lock.json`). It uses the artifact runtime (`window.claude.use(...)`): `db` (shared database), `user` (who's viewing), `assets` (cover and background uploads), `downloads` (hands the owner their exported library) and `mcp` (starts the background task with `fire_trigger`). |
+| Database | `records` (one doc per album, with its copies, plays, notes, research and `sightings`), `settings/site` (title, background, `shops` and `shopsHidden`, `url` (the wall's own link, for the research prompt), `discogs`, `update`, `taskId`, `dataVersion`, `skillVersion`), `gear` and `setups` (equipment), `artists` (artist summaries and links the background task finds, shared by that artist's records), and the private `data/users/<id>/discogs` doc that holds the Discogs token. Only the owner and Editors can write (the `db` rules in SETUP.md step 3); everyone the wall is shared with can read the shared docs. |
+| `tasks/background-task.md` | The prompt of each owner's on-demand background task (a scheduled task with no schedule). Parts run in order: B verify Discogs, D import, L covers, details and About, C sync, K barcodes, S shop search links, E updates. The page starts it and says what's waiting (`pendingWork()`). |
 | `app/tools/*.py` | Scripts the background task runs: `discogs_sync.py` (wall → Discogs), `discogs_import.py` (Discogs → wall), `lookup.py` (covers, details and About), `shop_search.py` (each shop's search link) and `barcodes.py` (each copy's barcodes). They're published with the page and read back by the task. |
-| `skills/vinyl-wall/SKILL.md` | The skill a chat uses to add records (record fields, the shop's website) and to save research to a record. Setup offers it as one of the owner's skills; bump its "Skill version" line whenever it changes, so updates offer the new copy (`skillVersion`). |
+| `skills/vinyl-wall/SKILL.md` | The skill a chat uses to add and change records, log orders and sightings, research a record and save what it found, manage shops and merge records. Setup offers it as one of the owner's skills; bump its "Skill version" line whenever it changes, so updates offer the new copy (`skillVersion`). |
 | `SETUP.md` | What Claude follows to install or update a wall. In-app updates run its "Updating" steps unattended. |
 
 The page can't reach outside websites. Anything that needs the network (covers, Discogs, shop stock, GitHub) is a background-task job: the page writes a request to the database and starts the task, the task does the work and writes the result back, and the page shows it.
 
 ## Rules
 
-- **The Discogs token is a secret.** Only the owner types it, into Settings. It lives only in the private doc. The page never reads it back, and the task handles it only through a chmod-600 temp file and an environment variable. Never log, print or store it anywhere else.
+- **The Discogs token is a secret.** Only the owner types it, into Settings. It lives only in the private doc. The page never reads it back. The task saves the private doc to a locked folder and moves the token into a chmod-600 file without seeing it, and passes it to scripts only through an environment variable. Never log, print or store it anywhere else.
 - **Nothing personal in the repo or in issues.** No wall URLs, task ids, usernames, collections or tokens. Use the sample data in `dev/mock.js`.
 - **Never rewrite a person's data in an update.** Changes to stored data go in a numbered data upgrade in SETUP.md (`dataVersion`), safe to re-run.
-- **Keep the page one file.** Markup, styles and script stay in `app/vinyl-wall.html`.
+- **Edit `web/src`, never the page.** `app/vinyl-wall.html` is generated by `python3 dev/build_web.py`; commit it rebuilt with your change. It stays one file (its own markup, styles and script, with React and appica from the CDN).
 - **The page stays under 600 KB.** That's a ceiling, not a budget to raise (`web/scripts/check-cdn.mjs`): a feature that needs room makes it.
 
 ## Testing a change
 
-1. `python3 dev/build.py`, then `python3 -m http.server 8765 -d dev`, and open `http://localhost:8765/preview.html`. URL flags pick scenarios; see the top of `dev/mock.js`.
+1. Once: `npm ci --prefix web` (Node 25, as CI uses).
+   - **While building:** `npm run dev --prefix web` runs the page on a fake runtime with sample data (`web/src/main.tsx`).
+   - **The real built page:** `python3 dev/build_web.py` (rebuilds `app/vinyl-wall.html`), then `python3 dev/build.py`, `python3 -m http.server 8765 -d dev`, and open `http://localhost:8765/preview.html`. URL flags pick scenarios; see the top of `dev/mock.js`.
+   - **Adding an appica component?** Run `npm run cdn:lock --prefix web` so the import map has it.
+
    To try a change with a real collection, put a wall snapshot (records, gear, setups and settings as one JSON file, `{"settings": {"site": {...}}, "setups": {...}, "gear": {...}, "records": {...}}`) in `dev/` and add `?data=<file name>`. Snapshots hold personal data: they're git-ignored, so never commit one.
    Run `dev/test.sh` before opening a PR: the Python tests, then the React page's typecheck, Vitest suite and `check:cdn` (the built page in headless Chrome). It needs `npm ci --prefix web` and Chrome; set `CHROME` if it isn't in the usual macOS place. Add a test under `web/src` when you fix a bug.
 2. Go through [docs/design-checklist.md](docs/design-checklist.md) for every screen you touched: view and edit, each record status, empty and full, phone (390px) and desktop, light and dark.
@@ -38,4 +43,9 @@ The page can't reach outside websites. Anything that needs the network (covers, 
 
 ## Releasing
 
-Bump `VERSION` and `APP_VERSION` in `app/vinyl-wall.html` to the same number, and update the version in the README and SETUP.md links. Pushing that to `main` tags and publishes the release automatically (`.github/workflows/release.yml`, which refuses to release if the two numbers differ). Walls with in-app updates then show "An update is available" in Settings. with the sentence to send Claude, who runs SETUP.md's update steps. (Background runs aren't allowed to replace a published page or stage code for the page to install over itself, so installing always goes through Claude in chat.)
+1. Add the release's entry to [CHANGELOG.md](CHANGELOG.md): an update tells the owner what changed from it.
+2. Bump `VERSION`, then run `python3 dev/build_web.py`: the page takes its version from `VERSION`, and the build checks they match.
+3. Update the version in the README and SETUP.md links (`v<version>`). CI doesn't check these.
+4. If `skills/vinyl-wall/SKILL.md` changed since the last release, bump its "Skill version" line.
+
+Merging that to `main` tags and publishes the release automatically (`.github/workflows/release.yml`, which refuses to release if the page's version and `VERSION` differ). Walls with in-app updates then show "An update is available" in Settings, with the sentence to send Claude, who runs SETUP.md's update steps. (Background runs aren't allowed to replace a published page or stage code for the page to install over itself, so installing always goes through Claude in chat.)

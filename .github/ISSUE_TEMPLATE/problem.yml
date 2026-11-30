@@ -9,6 +9,11 @@ body:
       description: What you did, what you expected, and what you saw instead. A screenshot helps.
     validations:
       required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which version?
+      description: Settings → About shows it at the bottom, e.g. "Vinyl Wall 1.0.0".
   - type: dropdown
     id: device
     attributes:

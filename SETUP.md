@@ -2,10 +2,10 @@
 
 These instructions are written for **Claude** to follow on behalf of the person who asked to set up (or update) a Vinyl Wall. If you are a person, you don't need to read this: paste the prompt from the [README](README.md) into Claude.
 
-Release: **v0.9.7**. All file links below point at this tag. Replace `v0.9.7` only if the person asks for a different version.
+Release: **v1.0.0**. All file links below point at this tag. Replace `v1.0.0` only if the person asks for a different version.
 
 ```
-BASE = https://raw.githubusercontent.com/ober37/vinyl-wall/v0.9.7
+BASE = https://raw.githubusercontent.com/ober37/vinyl-wall/v1.0.0
 ```
 
 ---
@@ -51,7 +51,7 @@ tasks/background-task.md
 skills/vinyl-wall/SKILL.md
 ```
 
-e.g. `curl -fsSL "$BASE/app/vinyl-wall.html" -o app/vinyl-wall.html` for each. Check every file downloaded (non-empty; images are real JPEGs, not HTML error pages). Read `app/vinyl-wall.html` once before publishing it.
+e.g. `curl -fsSL "$BASE/app/vinyl-wall.html" -o app/vinyl-wall.html` for each. Check every file downloaded (non-empty; images are real JPEGs, not HTML error pages). Read `app/vinyl-wall.html` once before publishing it. It's about 560 KB, so read it in parts (with an offset and a line limit) until you've seen all of it.
 
 ## 3. Publish the wall
 
@@ -136,11 +136,11 @@ Tell the person, briefly:
 
 1. Their wall is ready (the publish card has the link). It's private to them.
 2. **Add a record** with **Add a record**; leave cover, year and label blank and they're filled in automatically within a few minutes. The first time, the page asks permission to start Claude tasks: allow it.
-3. **Connect Discogs (optional):** open **Settings** (gear icon) → enter their Discogs username and a personal access token from discogs.com/settings/developers → **Save token**. The token never needs to go through the chat. If they already keep their records on Discogs, once the connection shows as verified they can tap **Import from Discogs** in Settings to bring their collection and wantlist onto the wall.
-4. **Equipment:** tap the Gear pill to add their turntable, cartridge and stylus, and rename "My setup".
-5. Backgrounds and the title are under **Settings**.
+3. **Connect Discogs (optional):** open **Settings** (gear icon) → **Library** → enter their Discogs username and a personal access token from discogs.com/settings/developers → **Save token**. The token never needs to go through the chat. If they already keep their records on Discogs, once the connection shows as verified they can tap **Import from Discogs** in Settings → Library to bring their collection and wantlist onto the wall.
+4. **Equipment:** tap **Set up equipment** on the welcome card, or the round record button beside Settings ("Add your gear"), to add their turntable, cartridge and stylus, and rename "My setup".
+5. Backgrounds and the title are under **Settings** → **Wall**.
 6. **Adding from a chat:** they can open the wall, start a chat from it and say what they bought, photos welcome; with the skill saved, Claude fills in details like the shop's website.
-7. **Moving from another wall?** Tap **Import your library** on the welcome card (or **Settings** → **Your library** → **Import from a file**) and pick the file they saved with **Export your library**. Their records, equipment, setups and the wall's look come across, with covers and album and artist info. Anything the file doesn't carry, like covers in a file from an older wall, is looked up again.
+7. **Moving from another wall?** Tap **Import from a file** on the welcome card (or **Settings** → **Library** → **Import from a file**) and pick the file they saved with **Export your library**. Their records, equipment, setups and the wall's look come across, with covers and album and artist info. Anything the file doesn't carry, like covers in a file from an older wall, is looked up again.
 
 Mention which approval setting the background task got (from the `create_trigger` result) and, if its runs ask for approval, that they can switch it to automatic approval in the task's settings.
 
@@ -165,7 +165,7 @@ The wall's background task checks for new releases (background-task part E), and
    - *Shrink existing covers.* Older walls stored covers at full size (often 1000px, 100–300 KB). For each record with a `coverAsset` and no `coverOriginal`: read the asset (`Artifact` `action: "read"`, `path` = the asset id), shrink it in Python Pillow so the longest side is at most 500px, save as JPEG quality 82, upload it (`asset: true`), then `update` the record with `{"coverAsset": <new id>, "coverOriginal": <old id>}` (pin to its version; batch the updates). Skip a cover whose shrunk file isn't smaller. Don't delete the originals; `coverOriginal` keeps them recoverable.
 6. **Chat skill.** Read the number on the "Skill version" line of the downloaded `skills/vinyl-wall/SKILL.md`. If it's higher than `skillVersion` in `settings/site` (missing means `0`), offer the skill as in setup step 7, saying it replaces their saved copy, and `update` `skillVersion` if they save it. Otherwise skip this.
 7. **Unused images (only if the person asks to tidy up).** List the page's assets (`Artifact` `action: "list"`, `scope: "assets"`) and find ids that no record (`coverAsset`, `coverOriginal`) and no setting (`settings/site` `bg.assetId`, `uploads[].id`) refers to. Show them to the person and delete only the ones they approve.
-8. Tell the person what changed in one or two lines.
+8. Tell the person what changed in one or two lines, from `$BASE/CHANGELOG.md`: the entries newer than the version they had (the `vinyl-wall-version` meta in the page you read in step 1; older pages have `const APP_VERSION`).
 
 ## Removing a wall
 

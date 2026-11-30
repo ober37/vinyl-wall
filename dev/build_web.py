@@ -1,5 +1,5 @@
 """Build the React page (web/) into app/vinyl-wall.html, the file SETUP.md publishes, and check its version matches VERSION.
-   python3 dev/build_web.py            the page loads React and appica from jsdelivr (cdn-lock.json); about 250 KB
+   python3 dev/build_web.py            the page loads React and appica from jsdelivr (cdn-lock.json); about 560 KB
    python3 dev/build_web.py --bundle   everything inlined in one file instead (about 850 KB): the fallback if the CDN can't be used"""
 import os, re, subprocess, sys
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")

@@ -4,7 +4,7 @@
     <script>globalThis.process={env:{NODE_ENV:"production"}}</script>
 
 
-    <meta name="vinyl-wall-version" content="0.9.7">
+    <meta name="vinyl-wall-version" content="1.0.0">
 
     <script>(function themeScript(storageKey, defaultTheme, forcedTheme, themes, value, enableSystem, enableColorScheme) {
   const el = document.documentElement;
@@ -3300,7 +3300,7 @@ function GearPill({ onOpen }) {
 	});
 }
 // src/version.ts
-var APP_VERSION = "0.9.7";
+var APP_VERSION = "1.0.0";
 // src/model/image.ts
 var browser = {
 	bitmap: (f) => createImageBitmap(f),
@@ -5742,7 +5742,7 @@ var USERNAME = /^[A-Za-z0-9_.-]{1,64}$/;
 var BAD_USERNAME = "A Discogs username uses only letters, numbers, dots, dashes and underscores.";
 function useUpdateAvailable() {
 	const { canEdit, hasMcp, settings } = useRuntime();
-	return canEdit && hasMcp && !!settings.taskId && newer(settings.update?.latest, "0.9.7");
+	return canEdit && hasMcp && !!settings.taskId && newer(settings.update?.latest, "1.0.0");
 }
 var STALL = 6e5;
 function DiscogsImport({ dz }) {
@@ -6205,7 +6205,7 @@ function SettingsSheet({ open, at, onClose }) {
 								}),
 								/* @__PURE__ */ jsx("p", {
 									className: "text-foreground-muted text-sm",
-									children: "Anyone you share this wall with can see everything on it, prices, orders and notes included. Only you and people you make Editors can change it."
+									children: "Anyone you share this wall with can see everything on it, prices, orders and notes included. Only you and people you make Editors can change it. Editors can also change the page and the tools that use your Discogs connection, so only make someone an Editor if you'd trust them with your Discogs account."
 								}),
 								/* @__PURE__ */ jsxs("p", {
 									className: "text-foreground-muted font-mono text-xs",
