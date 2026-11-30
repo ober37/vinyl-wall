@@ -34,7 +34,8 @@ Rules:
     hunt's priority, target pressing and budget, an order's shop, dates and status, an owned copy's pressing, runout,
     shop, date and price. A note in any other shape, or one Discogs cut at 255 characters, stays a note as well.
   - Covers, runtime etc. are left for the background task (needsEnrich).
-  - Deterministic doc ids ("dg-<release id>") make a re-run harmless.
+  - Deterministic doc ids ("dg-<release id>", or "dg-<release id>-2" … when a record on the wall has that id) make a
+    re-run harmless.
 """
 import json, os, re, sys, time, glob, datetime, urllib.request, urllib.parse, urllib.error
 
@@ -269,6 +270,17 @@ def main():
     hunts = {}  # (artist, title) -> the record made in this run, for the album's other wantlist pressings
     ms = int(time.time() * 1000)
 
+    taken = {doc_id for doc_id, _, _ in docs}
+
+    def new_id(rid):
+        """dg-<release id>, or dg-<release id>-2, -3 … when a record on the wall already has it (#180)."""
+        doc_id, n = f"dg-{rid}", 1
+        while doc_id in taken:
+            n += 1
+            doc_id = f"dg-{rid}-{n}"
+        taken.add(doc_id)
+        return doc_id
+
     def already(bi):
         return bi["id"] in ids or bi["id"] in seen or (norm(artist_of(bi)), norm(bi.get("title"))) in keys
 
@@ -308,7 +320,7 @@ def main():
         take_note(rec, (fields.get(3) or "").strip(), read_coll, "Notes from Discogs: ")
         rec["discogsSync"] = {"state": "synced", "at": now(), "rid": bi["id"], "where": "collection",
                               "instanceId": it.get("instance_id"), "adopted": True}
-        writes.append({"op": "set", "collection": "records", "doc_id": f"dg-{bi['id']}", "data": rec})
+        writes.append({"op": "set", "collection": "records", "doc_id": new_id(bi["id"]), "data": rec})
         seen.add(bi["id"]); keys.add((norm(rec["artist"]), norm(rec["title"]))); n_own += 1
         hunts.setdefault((norm(rec["artist"]), norm(rec["title"])), rec)
 
@@ -337,7 +349,7 @@ def main():
         rec["priority"] = 2
         take_note(rec, (it.get("notes") or "").strip(), read_want, "Wantlist note from Discogs: ")
         rec["discogsSync"] = {"state": "synced", "at": now(), "rid": bi["id"], "where": "wantlist"}
-        writes.append({"op": "set", "collection": "records", "doc_id": f"dg-{bi['id']}", "data": rec})
+        writes.append({"op": "set", "collection": "records", "doc_id": new_id(bi["id"]), "data": rec})
         seen.add(bi["id"]); keys.add((norm(rec["artist"]), norm(rec["title"]))); n_want += 1
         hunts[key] = rec
 

@@ -97,6 +97,18 @@ check("import: the sync is told about the copy", ab.get("discogsSync", {}).get("
 check("import: an owned album keeps another wantlist pressing as a copy it still wants",
       ru.get("status") == "own" and [c["discogsId"] for c in ru.get("moreCopies", [])] == [11], ru.get("moreCopies"))
 
+# --- import: a doc id already on the wall is never overwritten (#180): dg-10 re-linked to release 99 keeps its own record
+w180 = tempfile.mkdtemp()
+json.dump({"id": "dg-10", "version": 3, "data": {"title": "Tusk", "artist": "Fleetwood Mac", "status": "own", "discogsId": 99,
+                                                  "notes": [{"d": "2026-01-01", "t": "mine"}]}},
+          open(os.path.join(w180, "dg-10.json"), "w"))
+sys.argv = ["x", w180, os.path.join(w180, "out.json")]
+I.main()
+ws180 = json.load(open(os.path.join(w180, "out.json")))
+check("import: never sets a doc id already on the wall", not any(w["op"] == "set" and w["doc_id"] == "dg-10" for w in ws180), ws180)
+check("import: the release gets a free id instead", any(w["op"] == "set" and w["doc_id"] == "dg-10-2" and w["data"]["title"] == "Rumours"
+                                                       for w in ws180), [w["doc_id"] for w in ws180])
+
 # --- sync: copies' releases on the wantlist, and off it when they go
 calls = []
 
@@ -140,6 +152,12 @@ calls.clear()
 S.sync_one({**got, "deleted": True}, w, sync)
 check("sync: deleting the record takes its copies off the wantlist", ("DELETE", "/users/u/wants/1", None) in calls, calls)
 
+# --- a removed record with no match for its own release still takes its copies off the wantlist (#179)
+calls.clear()
+nm = {"state": "no-match", "copyRids": [555]}
+check("sync: a removed no-match record is deleted", S.sync_one({"title": "Pet Sounds", "artist": "The Beach Boys", "deleted": True},
+                                                               {555}, nm) is None and ("DELETE", "/users/u/wants/555", None) in calls, calls)
+
 # --- an item that was in the collection before the wall (imported or found there, adopted) is never deleted (#165)
 S.instances = lambda rid: [{"instance_id": 555, "folder_id": 1}] if rid == 10 else []
 mine = {"title": "Rumours", "artist": "Fleetwood Mac", "status": "own", "discogsId": 10}
@@ -158,6 +176,21 @@ found = {}
 S.sync_one(mine, set(), found)
 check("sync: an item already in the collection is adopted, not added again",
       found.get("adopted") is True and not any(c[0] == "POST" and c[1] == "/users/u/collection/folders/1/releases/10" for c in calls), (found, calls))
+# --- an item added to Discogs after the record was made is the wall's (a sync write that was lost), not adopted (#181)
+added = 1793750400000  # 2026-11-03 UTC
+for when, mine_, name in (("2026-11-05T10:00:00-08:00", True, "after the record: the wall's"),
+                          ("2024-05-03T10:00:00-07:00", False, "before the record: adopted")):
+    S.instances = lambda rid, w=when: [{"instance_id": 555, "folder_id": 1, "date_added": w}] if rid == 10 else []
+    calls.clear()
+    st = {}
+    S.sync_one({**mine, "added": added}, set(), st)
+    check(f"sync: an item found in the collection {name}",
+          (st.get("instanceId") == 555 and not st.get("adopted")) if mine_ else st.get("adopted") is True, st)
+    calls.clear()
+    st = {}
+    S.sync_owned({**mine, "added": added, "ownedCopies": [{"discogsId": 10}]}, st)
+    check(f"sync: another copy's item found in the collection {name}",
+          (st.get("ownedInsts") or [{}])[0].get("adopted") is (not mine_), st)
 S.instances = lambda rid: []
 
 # --- import: the notes the sync writes come back as the fields they came from (Discogs has no fields for them)

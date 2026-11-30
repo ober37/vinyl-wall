@@ -176,6 +176,17 @@ def wantlist():
         page += 1
 
 
+def was_there(inst, d):
+    """An item found in the collection was there before the record (adopted, never deleted), unless Discogs says it was
+    added after the record was made: then it's one the wall added whose write back was lost (#181). Without both dates,
+    it's adopted."""
+    try:
+        at = datetime.datetime.fromisoformat(str(inst.get("date_added") or "")).timestamp() * 1000
+        return at < float(d["added"])
+    except (KeyError, TypeError, ValueError):
+        return True
+
+
 def instances(rid):
     r = call("GET", f"/users/{USER}/collection/releases/{rid}", ok404=True) or {}
     return r.get("releases", [])
@@ -323,7 +334,7 @@ def sync_owned(d, sync):
             used = {main} | held | {k.get("instanceId") for k in keep}
             inst = next((i for i in insts if i["instance_id"] not in used), None)
             if inst:
-                x = {"rid": rid, "instanceId": inst["instance_id"], "adopted": True}
+                x = {"rid": rid, "instanceId": inst["instance_id"], "adopted": was_there(inst, d)}
             else:
                 r = call("POST", f"/users/{USER}/collection/folders/1/releases/{rid}")
                 inst = {"instance_id": r["instance_id"], "folder_id": 1}
@@ -427,7 +438,11 @@ def sync_one(d, wants, sync):
             sync["instanceId"] = r["instance_id"]
             sync["rid"] = rid
         elif not iid and inst:
-            sync["adopted"] = True  # was already in the collection; never delete it
+            if was_there(inst, d):
+                sync["adopted"] = True  # was already in the collection; never delete it
+            else:  # the wall's own, from a run whose write was lost: keep it known so it can come off again
+                sync["instanceId"] = inst["instance_id"]
+                sync.pop("adopted", None)
         base = f"/users/{USER}/collection/folders/{inst['folder_id']}/releases/{rid}/instances/{inst['instance_id']}/fields"
         if d.get("mediaGrade") in GRADE:
             call("POST", f"{base}/1", body={"value": GRADE[d["mediaGrade"]]})
