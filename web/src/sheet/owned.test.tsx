@@ -83,16 +83,16 @@ describe('several owned copies (#121)', () => {
   })
 
   it("picking a saved shop for another copy keeps both its name and its website", async () => {
-    const shop = { id: 'sr', name: 'Siren Records', kind: 'local', url: 'https://sirenrecordsmchenry.com/' }
+    const shop = { id: 'sr', name: 'Harbor Records', kind: 'local', url: 'https://harborrecords.example/' }
     const { fake, user } = setup({ r3: { ...BLUE, ownedCopies: [{ ...BLUE.ownedCopies[0], shop: '', shopUrl: '' }] } }, { shops: [shop] })
     await open(user, 'Blue Train')
     await user.click(btn('Edit'))
     await openCopies(user)
     const box = screen.getAllByRole('combobox', { name: 'Bought from' })[1]
-    await user.type(box, 'sir')
-    await user.click(await screen.findByRole('option', { name: 'Siren Records' }))
+    await user.type(box, 'har')
+    await user.click(await screen.findByRole('option', { name: 'Harbor Records' }))
     await user.click(btn('Done'))
-    await waitFor(() => expect((updates(fake, 'r3').at(-1)!.ownedCopies as { shop: string; shopUrl: string }[])[0]).toMatchObject({ shop: 'Siren Records', shopUrl: 'https://sirenrecordsmchenry.com/' }))
+    await waitFor(() => expect((updates(fake, 'r3').at(-1)!.ownedCopies as { shop: string; shopUrl: string }[])[0]).toMatchObject({ shop: 'Harbor Records', shopUrl: 'https://harborrecords.example/' }))
   })
 
   it('label and catalog number sit in Your copy, not with the album', async () => {

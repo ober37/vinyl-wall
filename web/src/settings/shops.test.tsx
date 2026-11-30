@@ -107,7 +107,7 @@ describe('shops: the data', () => {
     expect(lookPatch({ shops: [RECKLESS, { name: '' }] }, null).shops).toEqual([RECKLESS])
     expect(lookPatch({}, null).shops).toBeUndefined()
     // every kind, and what the chat found, round-trips
-    const all = [RECKLESS, DUSTY, { ...DEFAULT_SHOPS[0], shopify: true }, DEFAULT_SHOPS[4], { id: 'sr', name: 'Siren Records', kind: 'local', upc: 'https://sirenrecordsmchenry.com/UPC/{upc}' }]
+    const all = [RECKLESS, DUSTY, { ...DEFAULT_SHOPS[0], shopify: true }, DEFAULT_SHOPS[4], { id: 'sr', name: 'Harbor Records', kind: 'local', upc: 'https://harborrecords.example/UPC/{upc}' }]
     const out = exportFile({ records: [], gear: [], setups: [], artists: [], settings: { shops: all }, app: 'x' })
     expect(lookPatch(JSON.parse(JSON.stringify(out)).settings.site, null).shops).toEqual(all)
   })
@@ -117,24 +117,24 @@ describe('shops: importing into a wall with records', () => {
   const file = (shops: unknown[], records: Record<string, unknown> = {}) =>
     JSON.stringify({ vinylWall: 1, records, settings: { site: { shops } } })
   const wall = { records: [{ id: 'r1', title: 'Ten', artist: 'Pearl Jam' }], artists: [], gear: [], setups: [] }
-  const siren: Shop = { id: 'sr', name: 'Siren Records', kind: 'local', upc: 'https://sirenrecordsmchenry.com/UPC/{upc}', phone: '815-347-8363' }
+  const harbor: Shop = { id: 'sr', name: 'Harbor Records', kind: 'local', upc: 'https://harborrecords.example/UPC/{upc}', phone: '555-010-8363' }
 
   it('adds the shops the wall lacks and fills in only what a shop is missing', () => {
-    const mine: Shop = { id: 'm', name: 'siren records', kind: 'local', phone: '555-0100' }
-    const m = mergeShops([mine, DEFAULT_SHOPS[0]], [siren, { ...DEFAULT_SHOPS[0], url: 'https://elsewhere.example/' }, DUSTY])
-    expect(m.list).toEqual([{ ...mine, upc: siren.upc }, DEFAULT_SHOPS[0], DUSTY])
+    const mine: Shop = { id: 'm', name: 'harbor records', kind: 'local', phone: '555-0100' }
+    const m = mergeShops([mine, DEFAULT_SHOPS[0]], [harbor, { ...DEFAULT_SHOPS[0], url: 'https://elsewhere.example/' }, DUSTY])
+    expect(m.list).toEqual([{ ...mine, upc: harbor.upc }, DEFAULT_SHOPS[0], DUSTY])
     expect([m.added, m.filled]).toEqual([1, 1])
     // an online shop doesn't take a local shop's contact details
     expect(mergeShops([{ id: 'o', name: 'X', kind: 'online' }], [{ id: 'x', name: 'X', kind: 'local', phone: '1' }]).filled).toBe(0)
   })
 
   it("starts from the wall's defaults, and says what it will do", () => {
-    const p = planImport(file([siren]), wall) as Plan
+    const p = planImport(file([harbor]), wall) as Plan
     expect(p.shops).toEqual({ added: 1, filled: 0 })
     expect(planSummary(p)).toBe('Adds 1 shop.')
     expect(doneMessage(p, [])).toBe('Added 1 shop.')
-    expect(shopsFrom({}, p.site)!.list.map((s) => s.name)).toEqual(['Revolver', 'Amazon', 'Rare Vinyl', 'Discogs Marketplace', 'eBay', 'Siren Records'])
-    const q = planImport(file([siren], { r2: { title: 'Vs.', artist: 'Pearl Jam' } }), { ...wall, settings: { shops: [{ ...siren, phone: '' }] } }) as Plan
+    expect(shopsFrom({}, p.site)!.list.map((s) => s.name)).toEqual(['Revolver', 'Amazon', 'Rare Vinyl', 'Discogs Marketplace', 'eBay', 'Harbor Records'])
+    const q = planImport(file([harbor], { r2: { title: 'Vs.', artist: 'Pearl Jam' } }), { ...wall, settings: { shops: [{ ...harbor, phone: '' }] } }) as Plan
     expect(planSummary(q)).toBe('Adds 1 record. Fills in missing details on 1 shop you already have.')
     expect(doneMessage(q, [])).toBe('Added 1 record. Filled in missing details on 1 shop.')
   })
@@ -264,33 +264,33 @@ describe('Settings → Shops', () => {
 })
 
 // #89: records linked to the shops they came from
-const SIREN: Shop = {
-  id: 'sr', name: 'Siren Records', kind: 'local', url: 'https://sirenrecordsmchenry.com/', place: '3424 W Elm St, McHenry, IL 60050', phone: '(815) 385-1122',
+const HARBOR: Shop = {
+  id: 'sr', name: 'Harbor Records', kind: 'local', url: 'https://harborrecords.example/', place: '100 Main St, Riverton, IL 60000', phone: '(555) 010-1122',
 }
 const bought = {
-  b1: { title: 'Ten', artist: 'Pearl Jam', status: 'own', notes: [], added: 9, shop: 'siren', shopUrl: 'https://www.sirenrecordsmchenry.com/products/ten', paid: '30' },
-  b2: { title: 'Vs.', artist: 'Pearl Jam', status: 'ordered', notes: [], added: 10, shop: 'Siren Records' },
+  b1: { title: 'Ten', artist: 'Pearl Jam', status: 'own', notes: [], added: 9, shop: 'harbor', shopUrl: 'https://www.harborrecords.example/products/ten', paid: '30' },
+  b2: { title: 'Vs.', artist: 'Pearl Jam', status: 'ordered', notes: [], added: 10, shop: 'Harbor Records' },
   b3: { title: 'Yield', artist: 'Pearl Jam', status: 'own', notes: [], added: 11, shop: "Joe's Records", shopUrl: 'https://www.discogs.com/seller/joes' },
 }
 
 describe('shops: the shop a record came from', () => {
-  const list = [SIREN, ...DEFAULT_SHOPS]
+  const list = [HARBOR, ...DEFAULT_SHOPS]
   it('matches by website, then by name, a shared website settled by name', () => {
     expect(shopOf(bought.b1, list)?.id).toBe('sr')
     expect(shopOf(bought.b2, list)?.id).toBe('sr')
     expect(shopOf(bought.b3, list)?.id).toBe('discogs')
     expect(shopOf({ shop: 'Nowhere' }, list)).toBeUndefined()
-    const chain = [{ ...SIREN, id: 'a', name: 'Amoeba Hollywood', url: 'https://amoeba.com/' }, { ...SIREN, id: 'b', name: 'Amoeba Berkeley', url: 'https://amoeba.com/' }]
+    const chain = [{ ...HARBOR, id: 'a', name: 'Amoeba Hollywood', url: 'https://amoeba.com/' }, { ...HARBOR, id: 'b', name: 'Amoeba Berkeley', url: 'https://amoeba.com/' }]
     expect(shopOf({ shop: 'amoeba berkeley', shopUrl: 'https://www.amoeba.com/x' }, chain)?.id).toBe('b')
     expect(shopOf({ shop: 'Amoeba', shopUrl: 'https://www.amoeba.com/x' }, chain)).toBeUndefined()
   })
 
   it('matches a name with words from the shop\'s place added, and nothing else (#114)', () => {
-    for (const shop of ['Siren Records McHenry', 'Siren Records, McHenry', 'Siren Records (McHenry)', 'Siren Records - McHenry', 'siren records mchenry il'])
+    for (const shop of ['Harbor Records Riverton', 'Harbor Records, Riverton', 'Harbor Records (Riverton)', 'Harbor Records - Riverton', 'harbor records riverton il'])
       expect(shopOf({ shop }, list)?.id, shop).toBe('sr')
-    for (const shop of ['Siren Records Annex', 'Siren', 'Records McHenry', 'McHenry Siren Records'])
+    for (const shop of ['Harbor Records Annex', 'Harbor', 'Records Riverton', 'Riverton Harbor Records'])
       expect(shopOf({ shop }, list), shop).toBeUndefined()
-    expect(unlistedShops([{ ...bought.b2, shop: 'Siren Records McHenry' }] as unknown as Rec[], list)).toEqual([])
+    expect(unlistedShops([{ ...bought.b2, shop: 'Harbor Records Riverton' }] as unknown as Rec[], list)).toEqual([])
   })
 
   it('lists the shops not on your list by name, with a count and a website, leaving out wanted and example records', () => {
@@ -306,12 +306,12 @@ describe('shops: the shop a record came from', () => {
 })
 
 describe('shops: a record bought at a show (#117)', () => {
-  const list = [SIREN, ...DEFAULT_SHOPS]
+  const list = [HARBOR, ...DEFAULT_SHOPS]
   const booth = 'Merch booth at Bilmuri - Kinda Hard Tour in Landmark Credit Union Live — Milwaukee, WI'
   it('knows a show from its words, and not a shop that only looks like one', () => {
     for (const shop of [booth, 'Merch table, Riot Fest', 'Concert in Chicago', 'Pitchfork Music Festival', 'At the show', 'Sleep Token tour'])
       expect(atShow(shop), shop).toBe(true)
-    for (const shop of ['Siren Records', 'The Record Showroom', 'Tourist Trap Vinyl', '', undefined]) expect(atShow(shop), String(shop)).toBe(false)
+    for (const shop of ['Harbor Records', 'The Record Showroom', 'Tourist Trap Vinyl', '', undefined]) expect(atShow(shop), String(shop)).toBe(false)
   })
 
   it('never offers a show for the list, while an ordinary unlisted shop still is', () => {
@@ -345,11 +345,11 @@ describe('record sheet: this pressing at a barcode shop (#88)', () => {
     n1: { title: 'Nevermind', artist: 'Nirvana', status: 'wish', notes: [], added: 1, pressing: 'US original', discogsId: 7097051, barcodes: { rid: 7097051, codes: ['720642442517'] }, ...more },
   })
   it('links each barcode shop straight to the copy’s pressing', async () => {
-    const { user } = setup({ shops: [{ ...SIREN, upc: 'https://sirenrecordsmchenry.com/UPC/{upc}' }, ...DEFAULT_SHOPS] }, nevermind())
+    const { user } = setup({ shops: [{ ...HARBOR, upc: 'https://harborrecords.example/UPC/{upc}' }, ...DEFAULT_SHOPS] }, nevermind())
     await openRecord(user, 'Nevermind')
     await openCopies(user)
     expect(screen.getByText('Check this pressing at')).toBeTruthy()
-    expect(screen.getByRole('link', { name: 'Siren Records ↗' }).getAttribute('href')).toBe('https://sirenrecordsmchenry.com/UPC/720642442517')
+    expect(screen.getByRole('link', { name: 'Harbor Records ↗' }).getAttribute('href')).toBe('https://harborrecords.example/UPC/720642442517')
   })
 
   it('shows no row without a barcode shop, or with barcodes from another release', async () => {
@@ -357,7 +357,7 @@ describe('record sheet: this pressing at a barcode shop (#88)', () => {
     await openRecord(user, 'Nevermind')
     expect(screen.queryByText('Check this pressing at')).toBeNull()
     await user.keyboard('{Escape}')
-    const other = setup({ shops: [{ ...SIREN, upc: 'https://sirenrecordsmchenry.com/UPC/{upc}' }] }, nevermind({ discogsId: 1 }))
+    const other = setup({ shops: [{ ...HARBOR, upc: 'https://harborrecords.example/UPC/{upc}' }] }, nevermind({ discogsId: 1 }))
     await openRecord(other.user, 'Nevermind')
     expect(screen.queryByText('Check this pressing at')).toBeNull()
   })
@@ -365,23 +365,23 @@ describe('record sheet: this pressing at a barcode shop (#88)', () => {
 
 describe('record sheet: the shop it came from', () => {
   it("uses the listed shop's name, keeps the record's own link, and adds Call · Map for a local shop", async () => {
-    const { user } = setup({ shops: [SIREN] }, bought)
+    const { user } = setup({ shops: [HARBOR] }, bought)
     await openRecord(user, 'Ten')
     await user.click(screen.getByRole('tab', { name: 'About' }))
     await openCopies(user)
-    const a = screen.getByRole('link', { name: 'Siren Records ↗' })
-    expect(a.getAttribute('href')).toBe('https://www.sirenrecordsmchenry.com/products/ten')
-    expect(screen.getByRole('link', { name: 'Call Siren Records' }).getAttribute('href')).toBe('tel:8153851122')
-    expect(screen.getByRole('link', { name: 'Map Siren Records' })).toBeTruthy()
-    expect(screen.queryByRole('link', { name: 'Email Siren Records' })).toBeNull()
+    const a = screen.getByRole('link', { name: 'Harbor Records ↗' })
+    expect(a.getAttribute('href')).toBe('https://www.harborrecords.example/products/ten')
+    expect(screen.getByRole('link', { name: 'Call Harbor Records' }).getAttribute('href')).toBe('tel:5550101122')
+    expect(screen.getByRole('link', { name: 'Map Harbor Records' })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Email Harbor Records' })).toBeNull()
   })
 
   it("links an order to the shop's web store when it has no link of its own", async () => {
-    const { user } = setup({ shops: [SIREN] }, bought)
+    const { user } = setup({ shops: [HARBOR] }, bought)
     await openRecord(user, 'Vs.')
     await openOrders(user)
-    expect(screen.getByRole('link', { name: 'Siren Records ↗' }).getAttribute('href')).toBe('https://sirenrecordsmchenry.com/')
-    expect(screen.getByRole('link', { name: 'Call Siren Records' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Harbor Records ↗' }).getAttribute('href')).toBe('https://harborrecords.example/')
+    expect(screen.getByRole('link', { name: 'Call Harbor Records' })).toBeTruthy()
   })
 
   it("keeps a marketplace seller's own name and link", async () => {
@@ -399,32 +399,32 @@ describe('Settings → Shops: not on your list yet', () => {
     const { user, site } = setup({ shops: [RECKLESS] }, bought)
     const sheet = await openShops(user)
     const group = within(sheet).getByRole('group', { name: 'Not on your list yet' })
-    expect(group.textContent).toContain('Siren Records · 1 record')
-    expect(group.textContent).toContain('siren · 1 record')
-    await user.click(within(group).getByRole('button', { name: 'Add Siren Records' }))
-    expect((within(sheet).getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Siren Records')
+    expect(group.textContent).toContain('Harbor Records · 1 record')
+    expect(group.textContent).toContain('harbor · 1 record')
+    await user.click(within(group).getByRole('button', { name: 'Add Harbor Records' }))
+    expect((within(sheet).getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Harbor Records')
     await user.click(within(sheet).getByRole('button', { name: 'Add shop' }))
     await waitFor(() => expect((site().shops as Shop[]).length).toBe(2))
-    expect((site().shops as Shop[])[1]).toMatchObject({ name: 'Siren Records', kind: 'local' })
-    expect(within(sheet).getByRole('button', { name: /Siren Records/ }).getAttribute('aria-expanded')).toBe('true')
-    // Vs. now matches it by name; Ten's "siren" doesn't, the new shop having no website
+    expect((site().shops as Shop[])[1]).toMatchObject({ name: 'Harbor Records', kind: 'local' })
+    expect(within(sheet).getByRole('button', { name: /Harbor Records/ }).getAttribute('aria-expanded')).toBe('true')
+    // Vs. now matches it by name; Ten's "harbor" doesn't, the new shop having no website
     const left = within(sheet).getByRole('group', { name: 'Not on your list yet' }).textContent
-    expect(left).not.toContain('Siren Records')
-    expect(left).toContain('siren · 1 record')
+    expect(left).not.toContain('Harbor Records')
+    expect(left).toContain('harbor · 1 record')
   })
 
   it('starts a shop with a website as online, filled in', async () => {
     const { user } = setup({ shops: [] }, { b1: bought.b1 })
     const sheet = await openShops(user)
-    await user.click(within(sheet).getByRole('button', { name: 'Add siren' }))
-    expect((within(sheet).getByRole('textbox', { name: 'Website' }) as HTMLInputElement).value).toBe('https://www.sirenrecordsmchenry.com/')
+    await user.click(within(sheet).getByRole('button', { name: 'Add harbor' }))
+    expect((within(sheet).getByRole('textbox', { name: 'Website' }) as HTMLInputElement).value).toBe('https://www.harborrecords.example/')
     expect(within(sheet).getByRole('button', { name: 'Online', pressed: true })).toBeTruthy()
   })
 
   it("won't add a website that isn't a web address", async () => {
     const { user } = setup({ shops: [] }, { b2: bought.b2 })
     const sheet = await openShops(user)
-    await user.click(within(sheet).getByRole('button', { name: 'Add Siren Records' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Add Harbor Records' }))
     await user.type(within(sheet).getByRole('textbox', { name: 'Website' }), 'https://slashorg./')
     expect(within(sheet).getByText('Needs a web address like shop.example.com.')).toBeTruthy()
     expect(within(sheet).getByRole('button', { name: 'Add shop' })).toHaveProperty('disabled', true)
@@ -433,9 +433,9 @@ describe('Settings → Shops: not on your list yet', () => {
   it('turns online when a website is typed into one started without', async () => {
     const { user } = setup({ shops: [] }, { b2: bought.b2 })
     const sheet = await openShops(user)
-    await user.click(within(sheet).getByRole('button', { name: 'Add Siren Records' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Add Harbor Records' }))
     expect(within(sheet).getByRole('button', { name: 'Local', pressed: true })).toBeTruthy()
-    await user.type(within(sheet).getByRole('textbox', { name: 'Website' }), 'sirenrecordsmchenry.com')
+    await user.type(within(sheet).getByRole('textbox', { name: 'Website' }), 'harborrecords.example')
     expect(within(sheet).getByRole('button', { name: 'Online', pressed: true })).toBeTruthy()
   })
 
@@ -443,76 +443,76 @@ describe('Settings → Shops: not on your list yet', () => {
     const { user, site } = setup({ shops: [] }, bought)
     const sheet = await openShops(user)
     const group = () => within(sheet).getByRole('group', { name: 'Not on your list yet' })
-    await user.click(within(group()).getByRole('button', { name: 'Hide Siren Records' }))
-    await waitFor(() => expect(site().shopsHidden).toEqual(['siren records']))
-    expect(group().textContent).not.toContain('Siren Records')
+    await user.click(within(group()).getByRole('button', { name: 'Hide Harbor Records' }))
+    await waitFor(() => expect(site().shopsHidden).toEqual(['harbor records']))
+    expect(group().textContent).not.toContain('Harbor Records')
     expect(group().textContent).toContain('1 hidden')
     await user.click(within(group()).getByRole('button', { name: 'Show them' }))
     await waitFor(() => expect(site().shopsHidden).toEqual([]))
-    expect(group().textContent).toContain('Siren Records · 1 record')
+    expect(group().textContent).toContain('Harbor Records · 1 record')
   })
 })
 
 // #99: your shops suggested where a record came from
 describe('shops: suggested as you type', () => {
-  const list = [SIREN, RECKLESS, DUSTY, ...DEFAULT_SHOPS]
+  const list = [HARBOR, RECKLESS, DUSTY, ...DEFAULT_SHOPS]
   it('suggests names with what is typed, those starting with it first, up to 5, none when exact, all before typing (#151)', () => {
     expect(shopSuggest(list, '')).toHaveLength(list.length)
-    expect(shopSuggest(list, 'siren records')).toEqual([])
-    expect(shopSuggest(list, 're')).toEqual(['Reckless Records', 'Revolver', 'Siren Records', 'Rare Vinyl'])
+    expect(shopSuggest(list, 'harbor records')).toEqual([])
+    expect(shopSuggest(list, 're')).toEqual(['Reckless Records', 'Revolver', 'Harbor Records', 'Rare Vinyl'])
     expect(shopSuggest(list, 'o')).toHaveLength(5)
     expect(shopSuggest(list, 'zzz')).toEqual([])
   })
 
   it('in Edit, picking one fills in its name and leaves the link as it was', async () => {
-    const { user, fake } = setup({ shops: [SIREN] }, bought)
+    const { user, fake } = setup({ shops: [HARBOR] }, bought)
     await openRecord(user, 'Ten')
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     await openCopies(user)
     const box = screen.getByRole('combobox', { name: 'Bought from' })
     await user.clear(box)
-    await user.type(box, 'sir')
-    await user.click(await screen.findByRole('option', { name: 'Siren Records' }))
-    expect((box as HTMLInputElement).value).toBe('Siren Records')
+    await user.type(box, 'har')
+    await user.click(await screen.findByRole('option', { name: 'Harbor Records' }))
+    expect((box as HTMLInputElement).value).toBe('Harbor Records')
     expect(screen.queryByRole('option')).toBeNull()
-    await waitFor(() => expect((fake.store.records as Record<string, Record<string, unknown>>).b1).toMatchObject({ shop: 'Siren Records', shopUrl: 'https://www.sirenrecordsmchenry.com/products/ten' }))
+    await waitFor(() => expect((fake.store.records as Record<string, Record<string, unknown>>).b1).toMatchObject({ shop: 'Harbor Records', shopUrl: 'https://www.harborrecords.example/products/ten' }))
   })
 
   it("fills in a listed shop's website, not a marketplace's, and keeps a link already at the shop", () => {
-    expect(shopSite(list, 'siren records')).toBe('https://sirenrecordsmchenry.com/')
+    expect(shopSite(list, 'harbor records')).toBe('https://harborrecords.example/')
     expect(shopSite(list, 'Discogs Marketplace')).toBe('')
     expect(shopSite(list, 'Nowhere')).toBe('')
-    expect(sameSite('https://www.sirenrecordsmchenry.com/products/ten', 'https://sirenrecordsmchenry.com/')).toBe(true)
-    expect(sameSite('https://roughtrade.com/x', 'https://sirenrecordsmchenry.com/')).toBe(false)
-    expect(sameSite('', 'https://sirenrecordsmchenry.com/')).toBe(false)
+    expect(sameSite('https://www.harborrecords.example/products/ten', 'https://harborrecords.example/')).toBe(true)
+    expect(sameSite('https://roughtrade.com/x', 'https://harborrecords.example/')).toBe(false)
+    expect(sameSite('', 'https://harborrecords.example/')).toBe(false)
   })
 
   it("in Edit, picking one on a record with another shop's link fills in the shop's website", async () => {
-    const { user, fake } = setup({ shops: [SIREN] }, { b4: { ...bought.b1, title: 'No Code', shop: 'Rough Trade', shopUrl: 'https://roughtrade.com/x' } })
+    const { user, fake } = setup({ shops: [HARBOR] }, { b4: { ...bought.b1, title: 'No Code', shop: 'Rough Trade', shopUrl: 'https://roughtrade.com/x' } })
     await openRecord(user, 'No Code')
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     await openCopies(user)
     const box = screen.getByRole('combobox', { name: 'Bought from' })
     await user.clear(box)
-    await user.type(box, 'sir')
-    await user.click(await screen.findByRole('option', { name: 'Siren Records' }))
-    expect((screen.getByRole('textbox', { name: 'Shop website' }) as HTMLInputElement).value).toBe('https://sirenrecordsmchenry.com/')
-    await waitFor(() => expect((fake.store.records as Record<string, Record<string, unknown>>).b4).toMatchObject({ shop: 'Siren Records', shopUrl: 'https://sirenrecordsmchenry.com/' }))
+    await user.type(box, 'har')
+    await user.click(await screen.findByRole('option', { name: 'Harbor Records' }))
+    expect((screen.getByRole('textbox', { name: 'Shop website' }) as HTMLInputElement).value).toBe('https://harborrecords.example/')
+    await waitFor(() => expect((fake.store.records as Record<string, Record<string, unknown>>).b4).toMatchObject({ shop: 'Harbor Records', shopUrl: 'https://harborrecords.example/' }))
   })
 
   it('Ordered it: a listed shop with no link of the copy gives its website', async () => {
     const want = { w2: { title: 'Gigaton', artist: 'Pearl Jam', status: 'wish', notes: [], added: 13 } }
-    const { user, fake } = setup({ shops: [SIREN] }, want)
+    const { user, fake } = setup({ shops: [HARBOR] }, want)
     await openRecord(user, 'Gigaton')
     await user.click(screen.getByRole('button', { name: 'Ordered it' }))
-    await user.type(screen.getByRole('combobox', { name: 'From' }), 'sir')
-    await user.click(await screen.findByRole('option', { name: 'Siren Records' }))
+    await user.type(screen.getByRole('combobox', { name: 'From' }), 'har')
+    await user.click(await screen.findByRole('option', { name: 'Harbor Records' }))
     await user.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect((fake.store.records as Record<string, Record<string, unknown>>).w2).toMatchObject({ status: 'ordered', shop: 'Siren Records', shopUrl: 'https://sirenrecordsmchenry.com/' }))
+    await waitFor(() => expect((fake.store.records as Record<string, Record<string, unknown>>).w2).toMatchObject({ status: 'ordered', shop: 'Harbor Records', shopUrl: 'https://harborrecords.example/' }))
   })
 
   it('keeps what is typed when nothing is picked', async () => {
-    const { user } = setup({ shops: [SIREN] }, bought)
+    const { user } = setup({ shops: [HARBOR] }, bought)
     await openRecord(user, 'Vs.')
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     await openCopies(user)
@@ -524,12 +524,12 @@ describe('shops: suggested as you type', () => {
   })
 
   it("Got it: a website on your list gives that shop's name", async () => {
-    const want = { w1: { title: 'Lightning Bolt', artist: 'Pearl Jam', status: 'wish', notes: [], added: 12, buyLinks: ['https://www.sirenrecordsmchenry.com/p/lb', 'https://roughtrade.com/lb'] } }
-    const { user } = setup({ shops: [SIREN] }, want)
+    const want = { w1: { title: 'Lightning Bolt', artist: 'Pearl Jam', status: 'wish', notes: [], added: 12, buyLinks: ['https://www.harborrecords.example/p/lb', 'https://roughtrade.com/lb'] } }
+    const { user } = setup({ shops: [HARBOR] }, want)
     await openRecord(user, 'Lightning Bolt')
     await user.click(screen.getByRole('button', { name: 'Got it' }))
     const g = screen.getByRole('group', { name: 'From one of these?' })
-    await user.click(within(g).getByRole('button', { name: /sirenrecordsmchenry/ }))
-    expect((screen.getByRole('combobox', { name: 'Bought from' }) as HTMLInputElement).value).toBe('Siren Records')
+    await user.click(within(g).getByRole('button', { name: /harborrecords/ }))
+    expect((screen.getByRole('combobox', { name: 'Bought from' }) as HTMLInputElement).value).toBe('Harbor Records')
   })
 })

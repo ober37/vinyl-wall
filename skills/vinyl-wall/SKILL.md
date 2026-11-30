@@ -96,7 +96,7 @@ When they say an ordered record arrived (its own order, not a copy on order: see
 
 When the person names the shop they bought or ordered a record from (`shop`) but gives no website, look the shop's website up and save it in `shopUrl` as a full `https://` link. Never save a link that isn't http(s).
 
-- **One of their shops:** when the shop is on their list (see Their shops), even said differently ("Siren in McHenry" for Siren Records), save that shop's exact `name` as `shop` and its `url` as `shopUrl`, without looking anything up.
+- **One of their shops:** when the shop is on their list (see Their shops), even said differently ("Harbor in Riverton" for Harbor Records), save that shop's exact `name` as `shop` and its `url` as `shopUrl`, without looking anything up.
 
 - **Several matches:** ask which shop they mean only when the matches have different websites (the same name in two towns). A chain with several stores and one website (Amoeba: amoeba.com) needs no question.
 - **Not sure:** if you can't find the website with confidence, save `shop` only, leave `shopUrl` out, and say so; they can add it in Edit.
@@ -129,7 +129,7 @@ Each shop has:
 - `kind`: `"local"` for a shop they can walk into (even one with a web store; it stays one shop), `"online"` for an online shop with its own stock, or `"market"` for a marketplace of many sellers, like eBay.
 - `url`: its website or web store, as an `https://` link.
 - `search`: its search page with `{q}` where the artist and album go, `https://` only, like `https://shop.revolvermag.com/search?q={q}`.
-- `upc`: its product page by barcode with `{upc}` where the barcode goes, `https://` only, like `https://sirenrecordsmchenry.com/UPC/{upc}`. Only for shops that have one.
+- `upc`: its product page by barcode with `{upc}` where the barcode goes, `https://` only, like `https://harborrecords.example/UPC/{upc}`. Only for shops that have one.
 - `shopify`: `true` when it's a Shopify store, so its product data can be read (see Research).
 - For a local shop only, also:
   - `place`: the street address with the town, like "1532 N Milwaukee Ave, Chicago, IL 60622".
@@ -143,7 +143,7 @@ Leave out anything you can't find. The wall doesn't show `search`, `upc` or `sho
 - **Search:** search its site for an album and note the results page's address, with `{q}` in place of the words. The wall's background task already tries the usual store searches (Shopify, WooCommerce, BigCommerce, the site's OpenSearch description, a search box that submits as a link); a shop with `searchTried` is one it couldn't place, so the store's search is likely drawn by JavaScript. When you save a `search`, write the shop without `searchTried`.
 - **Barcode pages:** many record-shop storefronts open a product by barcode at `<store>/UPC/<barcode>`. Try it with the barcode of a record they're likely to stock (a Discogs release's barcode, from `https://api.discogs.com/releases/<id>`, `identifiers` of type "Barcode"), and save `upc` if it opens a product page. Also save it without opening a page when:
   - the store's pages load files from `cdn.broadtime.com`, which means it's a Broadtime storefront, and those always open products at `/UPC/<barcode>`;
-  - the person gives you one of the store's barcode links (like `https://sirenrecordsmchenry.com/UPC/8717931357418`): save it with `{upc}` in place of the digits.
+  - the person gives you one of the store's barcode links (like `https://harborrecords.example/UPC/8717931357418`): save it with `{upc}` in place of the digits.
 - **Shopify:** `<store>/search/suggest.json?q=<words>&resources[type]=product` answers with JSON.
 
 Check each link works before saving it. Some stores answer automated visits with a bot check instead of the page: a near-empty page titled "Loading" that refreshes itself, or a challenge page. That doesn't mean the store lacks the feature, so don't decide anything from it; fall back on what you can tell (like the Broadtime files above) and say what you couldn't check. When listing shops near them, say in a word what each one's store supports ("searchable", "by barcode").
@@ -183,7 +183,7 @@ The `Wall:` line can be missing; then find the wall as for a new record. When th
     - A local shop whose stock isn't online: say they can call or email to ask.
   - **Exclusive variants:** an exclusive variant ("Limited to 200", a colour) is a pressing in its own right. Name it that way so it can be added as a copy.
   - **Sources:** cite product pages.
-  - **Missing shop details:** when a shop you check is missing its search link (or, for a local shop, its address, phone, email or about), and you find them along the way, fill in the empty ones as in Filling in a shop. Mention it in a line ("I also saved Siren Records' search and filled in its address").
+  - **Missing shop details:** when a shop you check is missing its search link (or, for a local shop, its address, phone, email or about), and you find them along the way, fill in the empty ones as in Filling in a shop. Mention it in a line ("I also saved Harbor Records' search and filled in its address").
   - **Writing it up:** lead with the shops that have it, and sum up the rest in one line ("Nothing at Amazon or eBay"). Then cover other places on the web as usual.
 - **Nothing found:** say so in one line. Don't pad the answer with things they didn't ask about, like what their copy is worth, unless they ask.
 - **Saving:** when they seem done, ask once whether to save it to the record, and save only if they say yes. A follow-up prompt (starting `Follow up on my research from <date>: "<headline>"`, ending `My follow-up: …`) names an earlier entry: read it from `researchLog` first, and save the follow-up as a new entry.

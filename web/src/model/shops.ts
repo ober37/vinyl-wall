@@ -152,8 +152,8 @@ const host = (u: unknown) => {
   }
 }
 const words = (v: unknown) => String(v || '').toLowerCase().match(/[\p{L}\p{N}]+/gu) || []
-// a record's shop named as the listed one, or as it with words from its place added ("Siren Records McHenry",
-// "Siren Records (McHenry, IL)") (#114)
+// a record's shop named as the listed one, or as it with words from its place added ("Harbor Records Riverton",
+// "Harbor Records (Riverton, IL)") (#114)
 const sameName = (s: Shop, name: string) => {
   const n = words(s.name)
   const w = words(name)

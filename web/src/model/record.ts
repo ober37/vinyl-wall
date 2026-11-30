@@ -112,9 +112,11 @@ export function today(): string {
   const d = new Date()
   return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10)
 }
+// one formatter for every call: toLocaleDateString builds a new one each time, the costliest part of a wall update (#195)
+const SHORT_DATE = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
 export function shortDate(d: string): string {
   const t = new Date(d + 'T12:00')
-  return isNaN(+t) ? d : t.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  return isNaN(+t) ? d : SHORT_DATE.format(t)
 }
 export function playDate(d: string): string {
   if (!/^\d{4}-\d\d-\d\d$/.test(d)) return d
