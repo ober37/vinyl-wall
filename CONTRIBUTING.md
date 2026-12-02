@@ -45,7 +45,7 @@ The page can't reach outside websites. Anything that needs the network (covers, 
 
 1. Add the release's entry to [CHANGELOG.md](CHANGELOG.md): an update tells the owner what changed from it.
 2. Bump `VERSION`, then run `python3 dev/build_web.py`: the page takes its version from `VERSION`, and the build checks they match.
-3. Update the version in the README and SETUP.md links (`v<version>`). CI doesn't check these.
+3. Update the version in the README and SETUP.md links (`v<version>`) and SETUP.md's Release line. `dev/test_release.py` checks these, and the release won't go out if they disagree.
 4. If `skills/vinyl-wall/SKILL.md` changed since the last release, bump its "Skill version" line.
 
 Merging that to `main` tags and publishes the release automatically (`.github/workflows/release.yml`, which refuses to release if the page's version and `VERSION` differ). Walls with in-app updates then show "An update is available" in Settings, with the sentence to send Claude, who runs SETUP.md's update steps. (Background runs aren't allowed to replace a published page or stage code for the page to install over itself, so installing always goes through Claude in chat.)

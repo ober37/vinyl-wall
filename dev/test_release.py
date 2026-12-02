@@ -1,0 +1,73 @@
+"""Release checks (#200): the version, SETUP.md, the task prompt, the page's capabilities and the data upgrades agree.
+Run by dev/test.sh, and by release.yml before it tags. Pass a repo root to check another copy (default: this repo)."""
+import json, os, re, sys
+
+root = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+fails = 0
+
+
+def check(name, ok, detail=""):
+    global fails
+    if not ok:
+        fails += 1
+    print(("PASS " if ok else "FAIL ") + name + ("" if ok or not detail else " - " + str(detail)))
+
+
+def read(path):
+    return open(os.path.join(root, path)).read()
+
+
+def section(md, start):
+    """The text of the `## <start>…` section, up to the next `## ` heading."""
+    m = re.search(r"^## " + re.escape(start) + r".*?$(.*?)(?=^## |\Z)", md, re.M | re.S)
+    return m.group(1) if m else ""
+
+
+version = read("VERSION").strip()
+setup, readme, task = read("SETUP.md"), read("README.md"), read("tasks/background-task.md")
+
+# --- versions agree: VERSION, the page's meta, every release link in README and SETUP, SETUP's Release line, CHANGELOG
+page = re.search(r'<meta name="vinyl-wall-version" content="([^"]+)"', read("app/vinyl-wall.html"))
+check("version: the page's vinyl-wall-version is VERSION", page and page.group(1) == version, page and page.group(1))
+links = [(f, v) for f, text in (("README.md", readme), ("SETUP.md", setup))
+         for v in re.findall(r"raw\.githubusercontent\.com/ober37/vinyl-wall/v([^/\s]+)", text)]
+check("version: every release link in README and SETUP points at VERSION", links and all(v == version for _, v in links),
+      [l for l in links if l[1] != version] or "no links found")
+rel = re.search(r"^Release: \*\*v([^*]+)\*\*.*?`v([^`]+)`", setup, re.M)
+check("version: SETUP's Release line names VERSION", rel and rel.groups() == (version, version), rel and rel.groups())
+check("version: CHANGELOG has a heading for VERSION", re.search(r"^## " + re.escape(version) + r"\s*$", read("CHANGELOG.md"), re.M))
+
+# --- SETUP matches the repo: every downloaded file exists, every published path is a web file type
+block = re.search(r"```\n(.*?)```", section(setup, "2."), re.S)
+downloads = block.group(1).split() if block else []
+check("setup: every file in the download list exists", downloads and all(os.path.isfile(os.path.join(root, f)) for f in downloads),
+      [f for f in downloads if not os.path.isfile(os.path.join(root, f))] or "no download list found")
+files = re.search(r"`files`:\s*```json\n(.*?)```", section(setup, "3."), re.S)
+files = json.loads(files.group(1)) if files else {}
+sources = [v["from"] if isinstance(v, dict) else v for v in files.values()]
+check("setup: every published file's source is in the download list", files and set(sources) <= set(downloads),
+      sorted(set(sources) - set(downloads)) or "no files found")
+allowed = (".html", ".txt", ".jpg", ".png", ".json", ".css", ".js")
+check("setup: every published path is an allowed web file type", files and all(p.endswith(allowed) for p in files),
+      [p for p in files if not p.endswith(allowed)])
+
+# --- the task reads only paths SETUP publishes
+paths = re.findall(r'path "([^"]+)"', task)
+check("task: every path it reads is one SETUP publishes", paths and set(paths) <= set(files), sorted(set(paths) - set(files)) or "none found")
+
+# --- capabilities: SETUP declares every capability the page asks for with claude.use(…)
+caps = re.search(r"`capabilities`:\s*```json\n(.*?)```", section(setup, "3."), re.S)
+caps = set(json.loads(caps.group(1))) if caps else set()
+used = set()
+for d, _, fs in os.walk(os.path.join(root, "web", "src")):
+    for f in fs:
+        if f.endswith((".ts", ".tsx")) and not f.endswith((".d.ts",)) and ".test." not in f:
+            used |= set(re.findall(r"""\buse\(\s*['"](\w+)['"]""", open(os.path.join(d, f)).read()))
+check("capabilities: SETUP declares every capability the page uses", used and used <= caps, sorted(used - caps) or "none found")
+
+# --- data upgrades: the highest Upgrade N in Updating is the dataVersion a new install writes
+ups = [int(n) for n in re.findall(r"\*\*Upgrade (\d+)\*\*", section(setup, "Updating"))]
+dv = re.search(r'"dataVersion":\s*(\d+)', section(setup, "5."))
+check("data: a new install's dataVersion is the highest Upgrade", ups and dv and int(dv.group(1)) == max(ups), (ups, dv and dv.group(1)))
+
+sys.exit(1 if fails else 0)
