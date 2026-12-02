@@ -58,9 +58,9 @@ describe('a copy reads as its own pressing (#138)', () => {
     expect(playMin(deluxe, 'full', [])).toBe(52)
     expect(playMin(album, 'full', [])).toBe(40)
     expect(playMin(deluxe, 'tracks', ['C1'])).toBe(6)
-    const n = playNote(deluxe, 'full', '', [], '', 'Deluxe 2LP')
+    const n = playNote(deluxe, 'full', [], [], '', 'Deluxe 2LP')
     expect(n).toMatchObject({ t: 'Played the whole album (~52 min)', copy: 'Deluxe 2LP' })
-    expect(playNote(album, 'full', '', [])).not.toHaveProperty('copy')
+    expect(playNote(album, 'full', [], [])).not.toHaveProperty('copy')
   })
 
   it('the history names the copy, its tracks by its own titles; older plays keep their minutes', () => {

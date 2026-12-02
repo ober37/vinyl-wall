@@ -149,7 +149,7 @@ describe('plays', () => {
     await user.click(screen.getByRole('checkbox', { name: /Freddie Freeloader/ }))
     await user.click(screen.getByRole('checkbox', { name: /Blue in Green/ }))
     await user.click(btn('Log 2 tracks'))
-    await waitFor(() => expect(notes(fake, 'r1').at(-1)).toMatchObject({ t: 'Played one side (~23 min)', side: 'B' }))
+    await waitFor(() => expect(notes(fake, 'r1').at(-1)).toMatchObject({ t: 'Played one side (~16 min)', side: 'B' }))
     // back to Whole album, the tracklist folded
     await waitFor(() => expect(screen.getByRole('button', { name: 'Whole album' }).getAttribute('aria-pressed')).toBe('true'))
     expect(screen.queryByRole('checkbox', { name: /Freddie Freeloader/ })).toBeNull()
@@ -162,8 +162,32 @@ describe('plays', () => {
     // the chosen option is outlined in mint, never filled like the action
     for (const t of within(card).getAllByRole('button', { name: /Whole album|Side|Tracks/ })) expect(t.className).not.toMatch(/before:bg-primary/)
     expect(btn('Log play').parentElement!.className).toMatch(/\bsticky\b/)
+    // with Side, a hint until a side is pressed, then the action (#204)
     await user.click(screen.getByRole('button', { name: 'Side' }))
+    expect(screen.queryByRole('button', { name: /^Log/ })).toBeNull()
+    expect(screen.getByText('Pick the sides you played.')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Side A' }))
     expect(btn('Log play')).toBeTruthy()
+    // pressed again, nothing is chosen and the hint is back
+    await user.click(screen.getByRole('button', { name: 'Side A' }))
+    expect(screen.queryByRole('button', { name: /^Log/ })).toBeNull()
+    expect(screen.getByText('Pick the sides you played.')).toBeTruthy()
+  })
+
+  it('logs two sides of four as those sides, and every side as the whole album (#204)', async () => {
+    const { fake, user } = setup()
+    await open(user, 'Kind of Blue')
+    await user.click(screen.getByRole('button', { name: 'Side' }))
+    await user.click(screen.getByRole('button', { name: 'Side C' }))
+    await user.click(screen.getByRole('button', { name: 'Side D' }))
+    await user.click(btn('Log 2 sides'))
+    await waitFor(() => expect(notes(fake, 'r1').at(-1)).toMatchObject({ t: 'Played 2 sides (~21 min)', sides: ['C', 'D'] }))
+    expect((await screen.findAllByText(/· Sides C and D/)).length).toBeGreaterThan(0)
+    // the form is back to Whole album with nothing pressed; every side pressed logs the whole album
+    await user.click(screen.getByRole('button', { name: 'Side' }))
+    for (const s of ['A', 'B', 'C', 'D']) await user.click(screen.getByRole('button', { name: 'Side ' + s }))
+    await user.click(btn('Log play'))
+    await waitFor(() => expect(notes(fake, 'r1').at(-1)?.t).toMatch(/^Played the whole album/))
   })
 })
 

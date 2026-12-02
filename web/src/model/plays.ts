@@ -26,32 +26,48 @@ function tracksMin(r: Rec, pos: string[]) {
   return Math.max(1, Math.ceil(pos.reduce((n, p) => n + (trackSecs(T.find((t) => t.pos === p)?.dur) || avg), 0) / 60))
 }
 
-// picks that cover a whole side log as that side, and every track as the whole album, so the counts stay honest
-export function collapsePick(r: Rec, kind: PlayKind, side: string, picks: string[]) {
-  if (kind !== 'tracks') return { kind, side: kind === 'side' ? side : '', tracks: [] as string[] }
+const sideTracks = (r: Rec, sides: string[]) => recordTracks(r).filter((t) => sides.includes(sideOf(t.pos)))
+
+// picks that cover whole sides log as those sides, and every side or every track as the whole album, so the counts
+// stay honest (#204)
+export function collapsePick(r: Rec, kind: PlayKind, sides: string[], picks: string[]) {
+  const all = recordSides(r)
+  if (kind === 'side') {
+    const S = all.filter((s) => sides.includes(s))
+    return S.length === all.length ? { kind: 'full' as const, sides: [] as string[], tracks: [] as string[] } : { kind, sides: S, tracks: [] as string[] }
+  }
+  if (kind !== 'tracks') return { kind, sides: [] as string[], tracks: [] as string[] }
   const T = recordTracks(r)
-  const sides = [...new Set(picks.map(sideOf))]
-  if (picks.length === T.length) return { kind: 'full' as const, side: '', tracks: [] }
-  if (sides.length === 1 && sides[0] && T.filter((t) => sideOf(t.pos) === sides[0]).every((t) => picks.includes(t.pos!)))
-    return { kind: 'side' as const, side: sides[0], tracks: [] }
-  return { kind, side: '', tracks: picks }
+  if (picks.length === T.length) return { kind: 'full' as const, sides: [] as string[], tracks: [] as string[] }
+  const S = all.filter((s) => picks.some((p) => sideOf(p) === s))
+  if (picks.every((p) => sideOf(p)) && sideTracks(r, S).every((t) => picks.includes(t.pos!)))
+    return { kind: 'side' as const, sides: S, tracks: [] as string[] }
+  return { kind, sides: [] as string[], tracks: picks }
 }
 
-export function playMin(r: Rec, kind: PlayKind, tracks: string[]) {
+// a side's minutes: its tracks' durations, else the runtime shared out among the record's sides (#204)
+export function playMin(r: Rec, kind: PlayKind, tracks: string[], sides: string[] = []) {
   const rt = +r.runtime! || 40
-  return kind === 'tracks' ? tracksMin(r, tracks) : kind === 'side' ? Math.round(rt / 2) : rt
+  if (kind === 'tracks') return tracksMin(r, tracks)
+  if (kind !== 'side') return rt
+  const T = sideTracks(r, sides)
+  return T.length ? tracksMin(r, T.map((t) => t.pos!)) : Math.max(1, Math.round((rt * Math.max(sides.length, 1)) / recordSides(r).length))
 }
 
 // on: the setup's name, once the wall has any setup; copy: which of several copies you own was played, by its name then
 // (#138), with r that copy (ownedRecs), so its tracks and runtime count
-export function playNote(r: Rec, kind: PlayKind, side: string, tracks: string[], on = '', copy = ''): Note {
+// one side is kept as side: "B", several as sides: ["C", "D"] (#204)
+export function playNote(r: Rec, kind: PlayKind, sides: string[], tracks: string[], on = '', copy = ''): Note {
   const t =
     (kind === 'tracks'
       ? `Played ${tracks.length} track${tracks.length > 1 ? 's' : ''}`
       : kind === 'side'
-        ? 'Played one side'
-        : 'Played the whole album') + (on ? ` on ${on}` : '') + ` (~${playMin(r, kind, tracks)} min)`
-  return { d: today(), t, ...(side ? { side } : {}), ...(tracks.length ? { tracks } : {}), ...(copy ? { copy } : {}) }
+        ? sides.length > 1
+          ? `Played ${sides.length} sides`
+          : 'Played one side'
+        : 'Played the whole album') + (on ? ` on ${on}` : '') + ` (~${playMin(r, kind, tracks, sides)} min)`
+  const where = kind !== 'side' || !sides.length ? {} : sides.length > 1 ? { sides } : { side: sides[0] }
+  return { d: today(), t, ...where, ...(tracks.length ? { tracks } : {}), ...(copy ? { copy } : {}) }
 }
 
 // the journal's save: thoughts in j, the vibe set or cleared (an old mood goes), a new date moves the play
