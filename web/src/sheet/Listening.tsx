@@ -19,7 +19,7 @@ import { playStats } from '../model/stats'
 import { useRuntime } from '../runtime/runtime'
 import { Confirm } from './Confirm'
 import { Linkify } from './Linkify'
-import { Segmented } from './Segmented'
+import { Segmented, SegmentedMany } from './Segmented'
 
 // the play whose journal is open; fresh = just logged (Skip and Undo instead of a date and Delete), with what it put on the gear
 type Journal = { ref: NoteRef; fresh: boolean; msg?: string }
@@ -28,7 +28,7 @@ type Journal = { ref: NoteRef; fresh: boolean; msg?: string }
 const journals = new Map<string, Journal>()
 // what's typed but not saved yet, in the Log a play form and in a journal, kept the same way: the tab panels unmount
 // when hidden, and checking the tracklist on About mid-play shouldn't lose it (#153)
-type LogDraft = { ci: number; on: string; kind: PlayKind; side: string; picks: string[] }
+type LogDraft = { ci: number; on: string; kind: PlayKind; sides: string[]; picks: string[] }
 const logDrafts = new Map<string, LogDraft>()
 const journalDrafts = new Map<string, { vibe: number; text: string; date: string }>()
 
@@ -69,24 +69,24 @@ function LogCard({ r, onLogged }: { r: Rec; onLogged: (j: Journal) => void }) {
   // with two setups or more, which one it was played on (the last one used, remembered on this device)
   const [on, setOn] = useState(() => draft?.on ?? lastSetup(setups))
   const [kind, setKind] = useState<PlayKind>(draft?.kind ?? 'full')
-  const [side, setSide] = useState(draft?.side ?? recordSides(rc)[0])
+  const [sides, setSides] = useState<string[]>(draft?.sides ?? [])
   const [picks, setPicks] = useState<string[]>(draft?.picks ?? [])
   // a draft only while it differs from how the form starts, so an untouched form still follows the last copy and setup
   useEffect(() => {
-    const fresh = chosen === lastCopy(r, names) && on === lastSetup(setups) && kind === 'full' && side === recordSides(rc)[0] && !picks.length
+    const fresh = chosen === lastCopy(r, names) && on === lastSetup(setups) && kind === 'full' && !sides.length && !picks.length
     if (fresh) logDrafts.delete(r.id)
-    else logDrafts.set(r.id, { ci: chosen, on, kind, side, picks })
+    else logDrafts.set(r.id, { ci: chosen, on, kind, sides, picks })
   })
   const [busy, setBusy] = useState(false)
-  const sides = [...new Set(T.map((t) => sideOf(t.pos)))]
-  const bySide = sides.length && sides.every(Boolean) ? sides : ['']
+  const trackSides = [...new Set(T.map((t) => sideOf(t.pos)))]
+  const bySide = trackSides.length && trackSides.every(Boolean) ? trackSides : ['']
 
   const log = async () => {
-    const c = collapsePick(rc, kind, side, picks)
+    const c = collapsePick(rc, kind, sides, picks)
     // a wall with setups names the one it was played on, even when there's only one
     const setup = S.length > 1 && S.some((x) => x.id === on) ? on : S[0]?.id || ''
     if (S.length > 1) rememberSetup(setup)
-    const note = playNote(rc, c.kind, c.side, c.tracks, setup ? setupName(S, setup) : '', several ? names[ci] : '')
+    const note = playNote(rc, c.kind, c.sides, c.tracks, setup ? setupName(S, setup) : '', several ? names[ci] : '')
     let i = -1
     setBusy(true)
     const ok = await mutate(r.id, (latest) => {
@@ -97,9 +97,10 @@ function LogCard({ r, onLogged }: { r: Rec; onLogged: (j: Journal) => void }) {
     setBusy(false)
     if (ok) {
       setPicks([])
+      setSides([])
       // back to Whole album, so the tracklist folds and the play just logged is in reach
       setKind('full')
-      const min = playMin(rc, c.kind, c.tracks)
+      const min = playMin(rc, c.kind, c.tracks, c.sides)
       const hits = gearForPlay(gear, S, setup, r, min)
       // each piece's minutes and plays are added to it as it is when its write is made
       hits.forEach((x) => saveGear(x.g.id, (g) => g && gearForPlay([g], S, setup, r, min)[0]?.data))
@@ -107,12 +108,12 @@ function LogCard({ r, onLogged }: { r: Rec; onLogged: (j: Journal) => void }) {
     }
   }
 
-  // another copy's positions aren't this one's: its ticks go, and its first side is chosen
+  // another copy's positions aren't this one's: its ticks and sides go
   const pickCopy = (v: string) => {
     const i = +v
     setCi(i)
     setPicks([])
-    setSide(recordSides(copies[i])[0])
+    setSides([])
     if (!recordTracks(copies[i]).length && kind === 'tracks') setKind('full')
   }
   const played = S.length > 1 && (
@@ -140,14 +141,16 @@ function LogCard({ r, onLogged }: { r: Rec; onLogged: (j: Journal) => void }) {
             options={[['full', 'Whole album'], ['side', 'Side'], ...(T.length ? [['tracks', 'Tracks'] as [PlayKind, string]] : [])]}
           />
         </div>
-        {(kind !== 'tracks' || picks.length > 0) && (
+        {/* with Side or Tracks, once a side is pressed or a track ticked */}
+        {(kind === 'full' || (kind === 'side' ? sides : picks).length > 0) && (
           <Button className="sm:shrink-0" disabled={busy} onClick={log}>
-            {kind !== 'tracks' ? 'Log play' : `Log ${picks.length} track${picks.length > 1 ? 's' : ''}`}
+            {kind === 'tracks' ? `Log ${picks.length} track${picks.length > 1 ? 's' : ''}` : kind === 'side' && sides.length > 1 && sides.length < recordSides(rc).length ? `Log ${sides.length} sides` : 'Log play'}
           </Button>
         )}
       </div>
+      {kind === 'side' && !sides.length && <p className="text-foreground-muted text-sm">Pick the sides you played.</p>}
       {kind === 'side' && (
-        <Segmented label="Which side" value={side} onChange={setSide} options={recordSides(rc).map((s) => [s, 'Side ' + s])} />
+        <SegmentedMany label="Which sides" value={sides} onChange={setSides} options={recordSides(rc).map((s) => [s, 'Side ' + s])} />
       )}
       {/* a copy after the first without a tracklist of its own ticks the album's, and says so */}
       {kind === 'tracks' && !picks.length && (

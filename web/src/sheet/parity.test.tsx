@@ -204,9 +204,9 @@ describe('Log a play', () => {
     const { user } = setup()
     await open(user, 'Kind of Blue')
     await user.click(btn('Side'))
-    expect(screen.getByRole('group', { name: 'Which side' })).toBeTruthy()
+    expect(screen.getByRole('group', { name: 'Which sides' })).toBeTruthy()
     await user.click(btn('Tracks'))
-    expect(screen.queryByRole('group', { name: 'Which side' })).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Which sides' })).toBeNull()
   })
 
   it('numbers each track on its side', async () => {

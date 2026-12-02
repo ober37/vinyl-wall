@@ -11,11 +11,23 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   options: [T, string][]
   onChange: (v: T) => void
 }) {
+  return <SegmentedMany label={label} value={[value]} options={options} onChange={(v) => onChange(v[v.length - 1])} single />
+}
+
+// Several choices from a few, in the same look (#204), which may be none; the choices come back in the options' order
+export function SegmentedMany<T extends string>({ label, value, options, onChange, single = false }: {
+  label: string
+  value: T[]
+  options: [T, string][]
+  onChange: (v: T[]) => void
+  single?: boolean
+}) {
   return (
     <ToggleGroup
       aria-label={label}
-      value={[value]}
-      onValueChange={(v) => v.length && onChange(v[0] as T)}
+      multiple={!single}
+      value={value}
+      onValueChange={(v) => (v.length || !single) && onChange(options.map(([o]) => o).filter((o) => v.includes(o)))}
       className="flex w-full flex-wrap sm:w-fit"
     >
       {options.map(([v, l]) => (

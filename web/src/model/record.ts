@@ -128,8 +128,15 @@ export const longDate = (d: unknown) =>
     ? new Date(d + 'T12:00').toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
     : String(d || '')
 
+// "Side B", "Sides C and D", "Sides A, C and D"; a play without its letters says how many
+const sidesText = (n: Note, kind: string) => {
+  const S = Array.isArray(n.sides) ? n.sides.filter((x): x is string => typeof x === 'string' && !!x) : typeof n.side === 'string' && n.side ? [n.side] : []
+  if (S.length > 1) return 'Sides ' + S.slice(0, -1).join(', ') + ' and ' + S[S.length - 1]
+  if (S.length) return 'Side ' + S[0]
+  return kind === 'one side' ? 'One side' : kind[0].toUpperCase() + kind.slice(1)
+}
 // Plays: notes written by Log play ("Played <kind>[ on <setup>] (~N min)")
-const PLAY_NOTE = /^Played (one side|the whole album|\d+ tracks?)\b(.*?)\(~(\d+) min\)/
+const PLAY_NOTE = /^Played (one side|the whole album|\d+ tracks?|\d+ sides)\b(.*?)\(~(\d+) min\)/
 const noteList = (r: Rec): Note[] =>
   (Array.isArray(r.notes) ? r.notes : []).filter((n): n is Note => !!n && typeof n === 'object')
 export const isPlay = (n: Note) => PLAY_NOTE.test(String(n.t ?? ''))
@@ -177,17 +184,15 @@ export function playMonths(r: Rec, copies: [string, Rec][] = []): PlayMonth[] {
     // only Log play's own wording ("Played <kind>[ on <setup>] (~N min)[. comment]") reads compactly; a play typed by
     // hand shows as written
     const on = /^(?: on (.+))? $/.exec(m[2])
-    // the kind the pattern read: "the whole album", "one side" or "N tracks"
+    // the kind the pattern read: "the whole album", "one side", "N sides" (#204) or "N tracks"
     const whole = m[1] === 'the whole album'
-    const side = m[1] === 'one side'
+    const side = m[1] === 'one side' || m[1].endsWith(' sides')
     const what = !on
       ? t
       : whole
       ? 'Whole album'
       : side
-        ? n.side
-          ? 'Side ' + n.side
-          : 'One side'
+        ? sidesText(n, m[1])
         : `${cnt} track${cnt === 1 ? '' : 's'}${tp.length ? ' · ' + tp.slice(0, 2).map((p) => title(n, p)).join(', ') + (tp.length > 2 ? ` +${tp.length - 2}` : '') : ''}`
     const play: Play = {
       key: i,

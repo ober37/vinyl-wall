@@ -259,7 +259,13 @@ var longDate = (d) => typeof d === "string" && /^\d{4}-\d\d-\d\d$/.test(d) ? (/*
 	month: "short",
 	day: "numeric"
 }) : String(d || "");
-var PLAY_NOTE = /^Played (one side|the whole album|\d+ tracks?)\b(.*?)\(~(\d+) min\)/;
+var sidesText = (n, kind) => {
+	const S = Array.isArray(n.sides) ? n.sides.filter((x) => typeof x === "string" && !!x) : typeof n.side === "string" && n.side ? [n.side] : [];
+	if (S.length > 1) return "Sides " + S.slice(0, -1).join(", ") + " and " + S[S.length - 1];
+	if (S.length) return "Side " + S[0];
+	return kind === "one side" ? "One side" : kind[0].toUpperCase() + kind.slice(1);
+};
+var PLAY_NOTE = /^Played (one side|the whole album|\d+ tracks?|\d+ sides)\b(.*?)\(~(\d+) min\)/;
 var noteList = (r) => (Array.isArray(r.notes) ? r.notes : []).filter((n) => !!n && typeof n === "object");
 var isPlay = (n) => PLAY_NOTE.test(String(n.t ?? ""));
 var VIBES = [
@@ -294,8 +300,8 @@ function playMonths(r, copies = []) {
 		const cnt = tp.length || +(/^Played (\d+)/.exec(t) || [])[1] || 0;
 		const on = /^(?: on (.+))? $/.exec(m[2]);
 		const whole = m[1] === "the whole album";
-		const side = m[1] === "one side";
-		const what = !on ? t : whole ? "Whole album" : side ? n.side ? "Side " + n.side : "One side" : `${cnt} track${cnt === 1 ? "" : "s"}${tp.length ? " · " + tp.slice(0, 2).map((p) => title(n, p)).join(", ") + (tp.length > 2 ? ` +${tp.length - 2}` : "") : ""}`;
+		const side = m[1] === "one side" || m[1].endsWith(" sides");
+		const what = !on ? t : whole ? "Whole album" : side ? sidesText(n, m[1]) : `${cnt} track${cnt === 1 ? "" : "s"}${tp.length ? " · " + tp.slice(0, 2).map((p) => title(n, p)).join(", ") + (tp.length > 2 ? ` +${tp.length - 2}` : "") : ""}`;
 		const play = {
 			key: i,
 			ref: {
@@ -2014,10 +2020,20 @@ function RuntimeProvider({ claude, children }) {
 }
 // src/sheet/Segmented.tsx
 function Segmented({ label, value, options, onChange }) {
+	return /* @__PURE__ */ jsx(SegmentedMany, {
+		label,
+		value: [value],
+		options,
+		onChange: (v) => onChange(v[v.length - 1]),
+		single: true
+	});
+}
+function SegmentedMany({ label, value, options, onChange, single = false }) {
 	return /* @__PURE__ */ jsx(ToggleGroup, {
 		"aria-label": label,
-		value: [value],
-		onValueChange: (v) => v.length && onChange(v[0]),
+		multiple: !single,
+		value,
+		onValueChange: (v) => (v.length || !single) && onChange(options.map(([o]) => o).filter((o) => v.includes(o))),
 		className: "flex w-full flex-wrap sm:w-fit",
 		children: options.map(([v, l]) => /* @__PURE__ */ jsx(Toggle, {
 			value: v,
@@ -7603,40 +7619,58 @@ function tracksMin(r, pos) {
 	const avg = known.length ? known.reduce((a, b) => a + b, 0) / known.length : (+r.runtime || 40) * 60 / Math.max(T.length, 1);
 	return Math.max(1, Math.ceil(pos.reduce((n, p) => n + (trackSecs(T.find((t) => t.pos === p)?.dur) || avg), 0) / 60));
 }
-function collapsePick(r, kind, side, picks) {
+var sideTracks = (r, sides) => recordTracks(r).filter((t) => sides.includes(sideOf(t.pos)));
+function collapsePick(r, kind, sides, picks) {
+	const all = recordSides(r);
+	if (kind === "side") {
+		const S = all.filter((s) => sides.includes(s));
+		return S.length === all.length ? {
+			kind: "full",
+			sides: [],
+			tracks: []
+		} : {
+			kind,
+			sides: S,
+			tracks: []
+		};
+	}
 	if (kind !== "tracks") return {
 		kind,
-		side: kind === "side" ? side : "",
+		sides: [],
 		tracks: []
 	};
 	const T = recordTracks(r);
-	const sides = [...new Set(picks.map(sideOf))];
 	if (picks.length === T.length) return {
 		kind: "full",
-		side: "",
+		sides: [],
 		tracks: []
 	};
-	if (sides.length === 1 && sides[0] && T.filter((t) => sideOf(t.pos) === sides[0]).every((t) => picks.includes(t.pos))) return {
+	const S = all.filter((s) => picks.some((p) => sideOf(p) === s));
+	if (picks.every((p) => sideOf(p)) && sideTracks(r, S).every((t) => picks.includes(t.pos))) return {
 		kind: "side",
-		side: sides[0],
+		sides: S,
 		tracks: []
 	};
 	return {
 		kind,
-		side: "",
+		sides: [],
 		tracks: picks
 	};
 }
-function playMin(r, kind, tracks) {
+function playMin(r, kind, tracks, sides = []) {
 	const rt = +r.runtime || 40;
-	return kind === "tracks" ? tracksMin(r, tracks) : kind === "side" ? Math.round(rt / 2) : rt;
+	if (kind === "tracks") return tracksMin(r, tracks);
+	if (kind !== "side") return rt;
+	const T = sideTracks(r, sides);
+	return T.length ? tracksMin(r, T.map((t) => t.pos)) : Math.max(1, Math.round(rt * Math.max(sides.length, 1) / recordSides(r).length));
 }
-function playNote(r, kind, side, tracks, on = "", copy = "") {
-	const t = (kind === "tracks" ? `Played ${tracks.length} track${tracks.length > 1 ? "s" : ""}` : kind === "side" ? "Played one side" : "Played the whole album") + (on ? ` on ${on}` : "") + ` (~${playMin(r, kind, tracks)} min)`;
+function playNote(r, kind, sides, tracks, on = "", copy = "") {
+	const t = (kind === "tracks" ? `Played ${tracks.length} track${tracks.length > 1 ? "s" : ""}` : kind === "side" ? sides.length > 1 ? `Played ${sides.length} sides` : "Played one side" : "Played the whole album") + (on ? ` on ${on}` : "") + ` (~${playMin(r, kind, tracks, sides)} min)`;
+	const where = kind !== "side" || !sides.length ? {} : sides.length > 1 ? { sides } : { side: sides[0] };
 	return {
 		d: today(),
 		t,
-		...side ? { side } : {},
+		...where,
 		...tracks.length ? { tracks } : {},
 		...copy ? { copy } : {}
 	};
@@ -7975,26 +8009,26 @@ function LogCard({ r, onLogged }) {
 	const S = sortSetups(setups);
 	const [on, setOn] = useState(() => draft?.on ?? lastSetup(setups));
 	const [kind, setKind] = useState(draft?.kind ?? "full");
-	const [side, setSide] = useState(draft?.side ?? recordSides(rc)[0]);
+	const [sides, setSides] = useState(draft?.sides ?? []);
 	const [picks, setPicks] = useState(draft?.picks ?? []);
 	useEffect(() => {
-		if (chosen === lastCopy(r, names) && on === lastSetup(setups) && kind === "full" && side === recordSides(rc)[0] && !picks.length) logDrafts.delete(r.id);
+		if (chosen === lastCopy(r, names) && on === lastSetup(setups) && kind === "full" && !sides.length && !picks.length) logDrafts.delete(r.id);
 		else logDrafts.set(r.id, {
 			ci: chosen,
 			on,
 			kind,
-			side,
+			sides,
 			picks
 		});
 	});
 	const [busy, setBusy] = useState(false);
-	const sides = [...new Set(T.map((t) => sideOf(t.pos)))];
-	const bySide = sides.length && sides.every(Boolean) ? sides : [""];
+	const trackSides = [...new Set(T.map((t) => sideOf(t.pos)))];
+	const bySide = trackSides.length && trackSides.every(Boolean) ? trackSides : [""];
 	const log = async () => {
-		const c = collapsePick(rc, kind, side, picks);
+		const c = collapsePick(rc, kind, sides, picks);
 		const setup = S.length > 1 && S.some((x) => x.id === on) ? on : S[0]?.id || "";
 		if (S.length > 1) rememberSetup(setup);
-		const note = playNote(rc, c.kind, c.side, c.tracks, setup ? setupName(S, setup) : "", several ? names[ci] : "");
+		const note = playNote(rc, c.kind, c.sides, c.tracks, setup ? setupName(S, setup) : "", several ? names[ci] : "");
 		let i = -1;
 		setBusy(true);
 		const ok = await mutate(r.id, (latest) => {
@@ -8005,8 +8039,9 @@ function LogCard({ r, onLogged }) {
 		setBusy(false);
 		if (ok) {
 			setPicks([]);
+			setSides([]);
 			setKind("full");
-			const min = playMin(rc, c.kind, c.tracks);
+			const min = playMin(rc, c.kind, c.tracks, c.sides);
 			const hits = gearForPlay(gear, S, setup, r, min);
 			hits.forEach((x) => saveGear(x.g.id, (g) => g && gearForPlay([g], S, setup, r, min)[0]?.data));
 			onLogged({
@@ -8027,7 +8062,7 @@ function LogCard({ r, onLogged }) {
 		const i = +v;
 		setCi(i);
 		setPicks([]);
-		setSide(recordSides(copies[i])[0]);
+		setSides([]);
 		if (!recordTracks(copies[i]).length && kind === "tracks") setKind("full");
 	};
 	const played = S.length > 1 && /* @__PURE__ */ jsx(Pick, {
@@ -8067,17 +8102,21 @@ function LogCard({ r, onLogged }) {
 						...T.length ? [["tracks", "Tracks"]] : []
 					]
 				})
-			}), (kind !== "tracks" || picks.length > 0) && /* @__PURE__ */ jsx(Button, {
+			}), (kind === "full" || (kind === "side" ? sides : picks).length > 0) && /* @__PURE__ */ jsx(Button, {
 				className: "sm:shrink-0",
 				disabled: busy,
 				onClick: log,
-				children: kind !== "tracks" ? "Log play" : `Log ${picks.length} track${picks.length > 1 ? "s" : ""}`
+				children: kind === "tracks" ? `Log ${picks.length} track${picks.length > 1 ? "s" : ""}` : kind === "side" && sides.length > 1 && sides.length < recordSides(rc).length ? `Log ${sides.length} sides` : "Log play"
 			})]
 		}),
-		kind === "side" && /* @__PURE__ */ jsx(Segmented, {
-			label: "Which side",
-			value: side,
-			onChange: setSide,
+		kind === "side" && !sides.length && /* @__PURE__ */ jsx("p", {
+			className: "text-foreground-muted text-sm",
+			children: "Pick the sides you played."
+		}),
+		kind === "side" && /* @__PURE__ */ jsx(SegmentedMany, {
+			label: "Which sides",
+			value: sides,
+			onChange: setSides,
 			options: recordSides(rc).map((s) => [s, "Side " + s])
 		}),
 		kind === "tracks" && !picks.length && /* @__PURE__ */ jsx("p", {
