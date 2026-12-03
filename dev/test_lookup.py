@@ -266,4 +266,43 @@ ws = json.loads(next(l for l in buf.getvalue().splitlines() if l.startswith("WRI
 recw = {w["doc_id"]: w for w in ws if w["collection"] == "records"}
 check("summaries: a record whose facts write was dropped gets none", "renamed" not in recw, ws)
 check("summaries: the others are written, pinned past their facts write", recw.get("kept", {}).get("if_version") == 5, ws)
+# --- fetch targets (#188): cover links only to public https hosts, redirects stay on them and drop the Discogs token
+# when they change host, responses over MAX_BODY are dropped, and coverHint only from Discogs' image hosts
+import importlib, socket, urllib.error, urllib.request
+L = importlib.reload(L)
+real_gai = socket.getaddrinfo
+DNS = {"coverartarchive.org": "93.184.216.34", "i.discogs.com": "93.184.216.35", "cdn.example": "93.184.216.36", "inside.example": "192.168.1.9"}
+socket.getaddrinfo = lambda host, *a, **k: [(2, 1, 6, "", (DNS[host], 443))] if host in DNS else (_ for _ in ()).throw(OSError("no such host"))
+try:
+    check("public_url: a public https cover", L.public_url("https://coverartarchive.org/release-group/x/front-500"))
+    for bad in ("http://coverartarchive.org/x", "https://169.254.169.254/latest", "https://localhost/x", "https://inside.example/x"):
+        check(f"public_url: refuses {bad}", not L.public_url(bad))
+    seen = []
+    L.fetch, real_fetch = (lambda url, *a, **k: seen.append(url)), L.fetch
+    check("cover: a private link isn't fetched", L._get_cover("https://inside.example/a.jpg", "/tmp/x.jpg") is None and not seen)
+    L.fetch = real_fetch
+    h = L._Redirects()
+    req = urllib.request.Request("https://api.discogs.com/releases/1", headers={"Authorization": "Discogs token=SECRET"})
+    try:
+        h.redirect_request(req, None, 302, "Found", {}, "http://i.discogs.com/a.jpg")
+        check("redirect: refuses http", False)
+    except urllib.error.HTTPError:
+        check("redirect: refuses http", True)
+    new = h.redirect_request(req, None, 302, "Found", {}, "https://cdn.example/a.jpg")
+    check("redirect: another host never gets the Discogs token", new is not None and "Authorization" not in new.headers
+          and "SECRET" not in str(new.header_items()))
+
+    class Big:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self, n=-1): return b"x" * (n if n > 0 else L.MAX_BODY * 2)
+    real_open = L.OPENER.open
+    L.OPENER.open = lambda *a, **k: Big()
+    check("fetch: a response over MAX_BODY is dropped", L.fetch("https://coverartarchive.org/huge", raw=True) is None)
+    L.OPENER.open = real_open
+finally:
+    socket.getaddrinfo = real_gai
+check("coverHint: taken from Discogs' image hosts", L.cover_hint({"coverHint": "https://i.discogs.com/a.jpg"}) == "https://i.discogs.com/a.jpg")
+for bad in ("https://evil.example/a.jpg", "http://i.discogs.com/a.jpg", "https://i.discogs.com.evil.example/a.jpg", 5):
+    check(f"coverHint: ignores {bad}", L.cover_hint({"coverHint": bad}) is None)
 sys.exit(1 if fails else 0)

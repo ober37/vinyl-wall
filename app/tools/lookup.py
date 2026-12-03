@@ -23,7 +23,7 @@ Rules carried over from the task: fill only fields that are empty or listed in a
 matrix; only links from typed Wikidata properties; a confident title + artist match or nothing. DISCOGS_TOKEN (optional,
 from the environment) raises Discogs' rate limit; it is only ever sent to api.discogs.com.
 """
-import datetime, glob, json, os, re, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import datetime, glob, ipaddress, json, os, re, socket, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 UA = "VinylWall/1.0 (https://github.com/ober37/vinyl-wall)"
@@ -79,6 +79,50 @@ GATES = {"musicbrainz.org": Gate(1.1), "api.discogs.com": Gate(1.1 if TOKEN else
          "en.wikipedia.org": Gate(0.5), "www.wikidata.org": Gate(0.5)}
 WIKIMEDIA = ("en.wikipedia.org", "www.wikidata.org")
 stats = {"calls": 0, "errors": 0, "wikimedia": 0}
+MAX_BODY = 5_000_000  # a response bigger than this is dropped (#188)
+DISCOGS_IMAGES = ("i.discogs.com", "img.discogs.com")  # the only hosts a record's coverHint is taken from
+
+
+def public_url(url):
+    """An https link to a host on the public internet: not an IP address, localhost, or a name that resolves to a
+    private, loopback, link-local or reserved address (#188). A cover link comes from data, so it's checked first."""
+    u = urllib.parse.urlsplit(str(url or ""))
+    host = (u.hostname or "").rstrip(".").lower()
+    if u.scheme != "https" or not host or u.username or u.password or host == "localhost" \
+            or host.endswith((".localhost", ".local", ".internal")):
+        return False
+    try:
+        ipaddress.ip_address(host)
+        return False
+    except ValueError:
+        pass
+    try:
+        addrs = {a[4][0] for a in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)}
+    except (OSError, UnicodeError):
+        return False
+    return bool(addrs) and all(ipaddress.ip_address(a.split("%")[0]).is_global for a in addrs)
+
+
+class _Redirects(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only to another public https link, and never takes the Discogs token to another host."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not public_url(newurl):
+            raise urllib.error.HTTPError(newurl, code, "redirect refused", headers, fp)
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlsplit(newurl).hostname != urllib.parse.urlsplit(req.full_url).hostname:
+            new.headers.pop("Authorization", None)
+            new.unredirected_hdrs.pop("Authorization", None)
+        return new
+
+
+OPENER = urllib.request.build_opener(_Redirects)
+
+
+def cover_hint(r):
+    """The record's coverHint (Discogs' picture of the imported pressing), only when it's on Discogs' image hosts."""
+    h = r.get("coverHint")
+    return h if isinstance(h, str) and urllib.parse.urlsplit(h).scheme == "https" \
+        and urllib.parse.urlsplit(h).hostname in DISCOGS_IMAGES else None
 
 
 def fetch(url, params=None, raw=False):
@@ -94,9 +138,12 @@ def fetch(url, params=None, raw=False):
             GATES[host].wait()
         stats["calls"] += 1
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as r:
-                body = r.read()
-                return body if raw else json.loads(body or b"{}")
+            with OPENER.open(urllib.request.Request(url, headers=headers), timeout=30) as r:
+                body = r.read(MAX_BODY + 1)
+            if len(body) > MAX_BODY:
+                stats["errors"] += 1
+                return None
+            return body if raw else json.loads(body or b"{}")
         except urllib.error.HTTPError as e:
             if e.code in (429, 502, 503) and attempt < tries - 1:
                 wait = e.headers.get("Retry-After", "") if e.headers else ""
@@ -575,7 +622,7 @@ def get_cover(url, dst):
 
 
 def _get_cover(url, dst):
-    body = fetch(url, raw=True) if url and url.startswith("https://") else None
+    body = fetch(url, raw=True) if url and public_url(url) else None
     if not body or not (body[:3] == b"\xff\xd8\xff" or body[:8] == b"\x89PNG\r\n\x1a\n"):
         return None
     if Image is None:
@@ -723,7 +770,7 @@ def fetch_group(work, g, p, done):
         r, s = recs[rid], src[rid]
         want_q = rid in F and rid not in album_q
         want_tracks = rid in F and not s["discogs"]
-        want_cover = rid in A and wants_cover(r) and not r.get("coverHint") and not _discogs_image(s["discogs"]) \
+        want_cover = rid in A and wants_cover(r) and not cover_hint(r) and not _discogs_image(s["discogs"]) \
             and not (s.get("deezer") or {}).get("cover") and not (s.get("itunes") or {}).get("cover")
         want_check = thin(r) and rid not in album_q and not s["discogs"]
         if not (want_q or want_tracks or want_cover or want_check):
@@ -799,7 +846,7 @@ def fetch_group(work, g, p, done):
             f["fill"] = facts(r, e, dz, it, dg, m.get("year"))
             if wants_cover(r):
                 gid = m.get("gid")
-                f["coverUrl"] = r.get("coverHint") or _discogs_image(dg) or dz.get("cover") or it.get("cover") \
+                f["coverUrl"] = cover_hint(r) or _discogs_image(dg) or dz.get("cover") or it.get("cover") \
                     or (f"https://coverartarchive.org/release-group/{gid}/front-500" if gid else None)
 
         if rid in F:

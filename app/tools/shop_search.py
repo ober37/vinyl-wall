@@ -10,18 +10,51 @@ the home page that submits as a plain link. A store whose search box is drawn by
 none works is marked searchTried and tried again after SEARCH_RETRY_DAYS; the wall searches the web for the site and
 the album meanwhile. out.json is {"shops": [the whole list]} to `update` settings/site with, or {} when nothing changed.
 """
-import html, json, re, sys, time, urllib.error, urllib.parse, urllib.request
+import html, ipaddress, json, re, socket, sys, time, urllib.error, urllib.parse, urllib.request
 
 UA = "VinylWall/1.0 (https://github.com/ober37/vinyl-wall)"
 SEARCH_RETRY_DAYS = 30
 PROBE = "vinyl"
 
 
+def public_url(url):
+    """An https link to a host on the public internet: not an IP address, localhost, or a name that resolves to a
+    private, loopback, link-local or reserved address (#188). Shop links are typed by people, so every one is checked."""
+    u = urllib.parse.urlsplit(str(url or ""))
+    host = (u.hostname or "").rstrip(".").lower()
+    if u.scheme != "https" or not host or u.username or u.password or host == "localhost" \
+            or host.endswith((".localhost", ".local", ".internal")):
+        return False
+    try:
+        ipaddress.ip_address(host)
+        return False
+    except ValueError:
+        pass
+    try:
+        addrs = {a[4][0] for a in socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)}
+    except (OSError, UnicodeError):
+        return False
+    return bool(addrs) and all(ipaddress.ip_address(a.split("%")[0]).is_global for a in addrs)
+
+
+class _Redirects(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only to another public https link."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not public_url(newurl):
+            raise urllib.error.URLError("redirect refused: " + newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+OPENER = urllib.request.build_opener(_Redirects)
+
+
 def get(url):
-    """(status, text) for a GET, or None when the site can't be reached."""
+    """(status, text) for a GET, or None when the site can't be reached (or isn't a public https site)."""
+    if not public_url(url):
+        return None
     try:
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/html,application/json,*/*"})
-        with urllib.request.urlopen(req, timeout=15) as r:
+        with OPENER.open(req, timeout=15) as r:
             return r.status, r.read(400_000).decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         return e.code, ""
