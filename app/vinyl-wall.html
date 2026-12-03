@@ -10506,6 +10506,19 @@ function RecordSheet({ id, onClose, onBack, onDiscogs }) {
 								r,
 								records
 							}),
+							!editing && listsOf(r).length > 0 && /* @__PURE__ */ jsx("ul", {
+								"aria-label": "On these lists",
+								className: "mt-1 flex flex-wrap gap-1.5",
+								children: listsOf(r).map((x) => /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsxs(Badge, {
+									size: "sm",
+									variant: "outline",
+									className: "max-w-full gap-1",
+									children: [/* @__PURE__ */ jsx(ListIcon, {}), /* @__PURE__ */ jsx("span", {
+										className: "truncate",
+										children: x
+									})]
+								}) }, x))
+							}),
 							/* @__PURE__ */ jsxs("div", {
 								className: status ? "mt-1 flex flex-wrap items-center gap-x-2 text-xs" : void 0,
 								children: [/* @__PURE__ */ jsx("p", {

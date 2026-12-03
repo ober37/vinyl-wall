@@ -9,13 +9,14 @@ import {
   DrawerBody,
 } from '@appica/ui-react/drawer'
 import { SheetContent } from '../wall/Tip'
-import { wallFocus } from '../wall/Wall'
+import { ListIcon, wallFocus } from '../wall/Wall'
 import { Alert, AlertTitle } from '@appica/ui-react/alert'
 import { Boundary } from '../Boundary'
 import { patchFor, stored, toForm, type Form, type TextKey } from '../model/edit'
 import { coverPatch, enrichPatch, removeCoverPatch } from '../model/create'
 import { coverUrl, hueOf, kindOf, KIND_LABEL, type Kind, type Rec } from '../model/record'
 import { pickable } from '../model/copies'
+import { listsOf } from '../model/lists'
 import { movePatch } from '../model/status'
 import { cancelPatch, ordersOf } from '../model/copyOrders'
 import { SYNC_FAILED, syncProblem } from '../model/discogs'
@@ -290,6 +291,19 @@ export function RecordSheet({ id, onClose, onBack, onDiscogs }: { id: string | n
                 </div>
                 {/* what it's earned, owned records in view only, on a row of its own so phones don't crowd the one above */}
                 {k === 'own' && !editing && <Badges r={r} records={records} />}
+                {/* the lists it's on (#215), in view; Edit changes them */}
+                {!editing && listsOf(r).length > 0 && (
+                  <ul aria-label="On these lists" className="mt-1 flex flex-wrap gap-1.5">
+                    {listsOf(r).map((x) => (
+                      <li key={x}>
+                        <Badge size="sm" variant="outline" className="max-w-full gap-1">
+                          <ListIcon />
+                          <span className="truncate">{x}</span>
+                        </Badge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {/* waiting on the background task: the record's one lookup line, gone when the task fills it in. Always there
                     (out of the way when empty), so a screen reader hears it start */}
                 <div className={status ? 'mt-1 flex flex-wrap items-center gap-x-2 text-xs' : undefined}>

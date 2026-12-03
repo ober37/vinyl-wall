@@ -71,3 +71,12 @@ describe('lists', () => {
     expect(Object.keys(fake.records)).toEqual(expect.arrayContaining(['r1', 'r5', 'r6', 'st']))
   })
 })
+
+describe('lists on the record', () => {
+  it('shows the lists a record is on, outside edit mode', async () => {
+    const { user } = setup()
+    await user.click(await screen.findByRole('button', { name: /^Open Kind of Blue/ }))
+    const sheet = await screen.findByRole('dialog')
+    expect(within(within(sheet).getByRole('list', { name: 'On these lists' })).getByText(L)).toBeTruthy()
+  })
+})
