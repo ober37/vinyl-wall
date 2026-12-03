@@ -2,6 +2,20 @@
 
 What changed in each release. Earlier versions are summarized in [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## 1.1.0
+
+**New**
+- **Log more than one side.** Log a play takes several sides at once, so two sides of a 2LP set (say, the original album without the remaster) log as "Sides A and B". Every side logs the whole album, and ticking all the tracks on whole sides logs those sides (#204).
+
+**Fixed**
+- A side of a record with more than two sides counted as half the album; a side now counts its own tracks' minutes (#204).
+
+**Safer**
+- The background task checks each of its scripts against this release before running it, so a changed copy never runs with your Discogs token (#187).
+- Covers and shop links are only fetched from public https sites, redirects can't leave them, and the Discogs token never follows a redirect to another site (#188).
+- The last 4 characters of your Discogs token are kept in your own private data, no longer in the settings everyone you share the wall with can read (#188).
+- An update that fails part-way puts the background task back as it was (#201).
+
 ## 1.0.1
 
 **Fixed**

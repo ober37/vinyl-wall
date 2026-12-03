@@ -51,4 +51,11 @@ The page can't reach outside websites. Anything that needs the network (covers, 
 4. If `skills/vinyl-wall/SKILL.md` changed since the last release, bump its "Skill version" line.
 5. If the release changes what the wall stores, add a sample wall in its shape to `web/src/walls/` (`dev/wall_sample.mjs` makes one from `dev/mock.js`): `walls.test.tsx` checks every release's data still loads in the page.
 
+6. **Rehearse it before merging (#203).** CI can't see a change on Claude's side (the 1.0 update failed because the publishing tool stopped taking `.py` files), so run the real install and update once:
+   1. Push the release branch and tag it `v<version>-rc1` (`git tag v<version>-rc1 && git push origin v<version>-rc1`). Walls only offer plain `x.y.z` tags (`newer()`), so no one is offered it.
+   2. In a claude.ai chat with the Claude Code Remote connector, update the test wall from the previous release: *"Update my Vinyl Wall at <test wall URL> to version v<version>-rc1 using https://raw.githubusercontent.com/ober37/vinyl-wall/v<version>-rc1/SETUP.md"* (SETUP uses another version when asked).
+   3. In another chat, do one fresh install the same way (*"Set up a Vinyl Wall for me, version v<version>-rc1, by following …/v<version>-rc1/SETUP.md"*).
+   4. On each, add a record and check the background task runs once: its cover and details are found, and `settings/site` has the new `dataVersion` and no `run` left.
+   5. If anything fails, fix it on the branch and tag `-rc2`. Remove the test install afterwards (SETUP's Removing).
+
 Merging that to `main` tags and publishes the release automatically (`.github/workflows/release.yml`, which refuses to release if the page's version and `VERSION` differ). Walls with in-app updates then show "An update is available" in Settings, with the sentence to send Claude, who runs SETUP.md's update steps. (Background runs aren't allowed to replace a published page or stage code for the page to install over itself, so installing always goes through Claude in chat.)

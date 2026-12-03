@@ -43,7 +43,7 @@ const data={
     tracks:[{pos:"A",title:"So What",dur:"9:22"},{pos:"B1",title:"Freddie Freeloader",dur:"9:46"},{pos:"B2",title:"Blue in Green",dur:"5:37"},{pos:"C",title:"All Blues",dur:"11:33"},{pos:"D",title:"Flamenco Sketches",dur:"9:26"}],
     tracksSource:"discogs",tracksUrl:"https://www.discogs.com/release/7140383"},notes:[
    {d:day(400),t:"Played the whole album on Den (~46 min)"},{d:day(40),t:"Cleaned it before a spin."},
-   {d:day(40),t:"Played the whole album at a friend's place."},{d:first,t:"Played one side on Den (~23 min)",side:"B",j:"Blue in Green floated tonight. Evans's intro is so quiet you lean in."},{d:day(0),t:"Played the whole album on Living room (~46 min). Side B hit different tonight."}],added:1},
+   {d:day(40),t:"Played the whole album at a friend's place."},{d:day(10),t:"Played 2 sides on Den (~21 min)",sides:["C","D"]},{d:first,t:"Played one side on Den (~23 min)",side:"B",j:"Blue in Green floated tonight. Evans's intro is so quiet you lean in."},{d:day(0),t:"Played the whole album on Living room (~46 min). Side B hit different tonight."}],added:1},
   r2:{title:"Rumours",artist:"Fleetwood Mac",year:"1977",label:"Warner Bros.",status:"own",runtime:39,aboutAt:1,notes:[  // played enough for the 10+ hours badge
    ...Array.from({length:17},(_,i)=>({d:day(40+(16-i)*12),t:"Played the whole album on Living room (~39 min)"}))],added:2},
   r3:{title:"Blue Train",artist:"John Coltrane",year:"1957",label:"Blue Note",status:"own",runtime:42,notes:[{d:day(370),t:"Played the whole album on Den (~42 min)"}],added:3},
