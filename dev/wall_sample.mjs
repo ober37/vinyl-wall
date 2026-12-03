@@ -1,9 +1,10 @@
 // A sample wall for web/src/walls.test.tsx (#202): runs a release's dev/mock.js in a stub window and writes its wall as that
 // release's background task leaves it after a run (covers, album info and shop search links looked up).
-//   git show v<version>:dev/mock.js > /tmp/mock.js && node dev/wall_sample.mjs /tmp/mock.js <version> web/src/walls/<version>.json
+//   git show v<version>:dev/mock.js > /tmp/mock.js && node dev/wall_sample.mjs /tmp/mock.js <version> web/src/walls/<version>.json <dataVersion>
+// (<dataVersion>: the one that release's SETUP step 5 writes; 2 before 1.1)
 // Then add an "expect" block by hand (what that release's data should read as; see the other files) after "note".
 import { readFileSync, writeFileSync } from 'node:fs'
-const [, , mockFile, release, out] = process.argv
+const [, , mockFile, release, out, dataVersion = '2'] = process.argv
 const savedMs = Date.UTC(2026, 11, 1, 12)
 const realNow = Date.now
 Date.now = () => savedMs
@@ -13,7 +14,7 @@ new Function('window', 'location', 'URLSearchParams', 'sessionStorage', 'documen
 Date.now = realNow
 const d = structuredClone(g.__data)
 const site = d.settings.site
-Object.assign(site, { taskId: 'trig_sample', dataVersion: 2, update: { latest: release, checkedMs: savedMs } })
+Object.assign(site, { taskId: 'trig_sample', dataVersion: Number(dataVersion), update: { latest: release, checkedMs: savedMs } })
 const v1 = release.startsWith('1.')
 for (const s of Array.isArray(site.shops) ? site.shops : []) if (s.url && !s.search && s.searchTried === undefined) s.searchTried = savedMs
 for (const [id, r] of Object.entries(d.records)) {
