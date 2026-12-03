@@ -244,7 +244,11 @@ describe('settings', () => {
     await user.type(within(panel).getByLabelText('Personal access token'), 'abcdefghij0123456789wxyz')
     await user.click(within(panel).getByRole('button', { name: 'Save token' }))
     await waitFor(() => expect(fake.store['data/users/u_me']?.discogs).toMatchObject({ token: 'abcdefghij0123456789wxyz' }))
-    expect(fake.store.settings.site.discogs).toMatchObject({ username: 'ober37', hasToken: true, last4: 'wxyz', status: 'pending' })
+    expect(fake.store.settings.site.discogs).toMatchObject({ username: 'ober37', hasToken: true, status: 'pending' })
+    // the last 4 go in the viewer's private data, never in the shared settings (#188), and show on the token row
+    expect(fake.store['data/users/u_me'].discogsHint).toEqual({ last4: 'wxyz' })
+    expect(fake.store.settings.site.discogs).not.toHaveProperty('last4')
+    expect(await within(panel).findByText('••••••••wxyz')).toBeTruthy()
     expect(await within(panel).findByText('Checking…')).toBeTruthy()
     await waitFor(() => expect(fires(fake)[0].data!.text).toContain('verify the Discogs connection (Part B)'))
     // the task reports it wasn't accepted
@@ -254,6 +258,7 @@ describe('settings', () => {
     await user.click(within(panel).getByRole('button', { name: 'Remove token' }))
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove token' }))
     await waitFor(() => expect(fake.store['data/users/u_me']?.discogs).toBeUndefined())
-    expect(fake.store.settings.site.discogs).toMatchObject({ hasToken: false, last4: '' })
+    await waitFor(() => expect(fake.store['data/users/u_me']?.discogsHint).toBeUndefined())
+    expect(fake.store.settings.site.discogs).toMatchObject({ hasToken: false })
   })
 })

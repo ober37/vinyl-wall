@@ -1102,7 +1102,7 @@ function shopLink(s, r) {
 }
 var mapLink = (s) => s.place ? "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`${s.name} ${s.place}`) : "";
 var telLink = (s) => s.phone && /\d/.test(s.phone) ? "tel:" + s.phone.replace(/[^\d+]/g, "") : "";
-var mailLink = (s) => s.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email) ? "mailto:" + s.email : "";
+var mailLink = (s) => s.email && /^[^\s@?&=#%]+@[^\s@?&=#%/]+\.[^\s@?&=#%/]+$/.test(s.email) ? "mailto:" + s.email : "";
 var reachOf = (s) => s.kind === "local" ? [
 	["Call", telLink(s)],
 	["Email", mailLink(s)],
@@ -1569,6 +1569,7 @@ function RuntimeProvider({ claude, children }) {
 	const [setups, setSetups] = useState([]);
 	const [canEdit, setCanEdit] = useState(false);
 	const [myId, setMyId] = useState(null);
+	const [tokenHint, setTokenHint] = useState("");
 	const [hasMcp, setHasMcp] = useState(false);
 	const [error, setError] = useState("");
 	const [notice, setNotice] = useState("");
@@ -1634,6 +1635,7 @@ function RuntimeProvider({ claude, children }) {
 			if (!alive) return;
 			setCanEdit(edit);
 			setMyId(id);
+			if (id) unsubs.push(d.doc("data/users/" + id + "/discogsHint").onSnapshot((snap) => setTokenHint(snap.exists ? String(snap.data()?.last4 ?? "") : ""), () => {}));
 			unsubs.push(d.doc("settings/site").onSnapshot((snap) => {
 				settingsExist.current = snap.exists;
 				setSettings(snap.exists ? snap.data() : {});
@@ -1908,6 +1910,7 @@ function RuntimeProvider({ claude, children }) {
 		return gearWrite("delete", () => db.current.collection("setups").doc(id).delete());
 	};
 	const secret = () => myId && db.current ? db.current.collection("data/users/" + myId).doc("discogs") : null;
+	const hint = () => myId && db.current ? db.current.collection("data/users/" + myId).doc("discogsHint") : null;
 	const value = useMemo(() => ({
 		status,
 		records,
@@ -1959,10 +1962,13 @@ function RuntimeProvider({ claude, children }) {
 				token,
 				savedAt: (/* @__PURE__ */ new Date()).toISOString()
 			});
+			await hint()?.set({ last4: token.slice(-4) });
 		},
 		removeToken: async () => {
 			await secret()?.delete();
+			await hint()?.delete();
 		},
+		tokenHint,
 		hasDownloads,
 		saveFile: async (filename, data) => {
 			if (!downloads.current) throw {
@@ -2007,6 +2013,7 @@ function RuntimeProvider({ claude, children }) {
 		setups,
 		canEdit,
 		myId,
+		tokenHint,
 		hasMcp,
 		hasAssets,
 		hasDownloads,
@@ -5824,7 +5831,7 @@ function DiscogsImport({ dz }) {
 	});
 }
 function DiscogsSection({ focus }) {
-	const { settings, saveSettings, saveToken, removeToken, fireTask } = useRuntime();
+	const { settings, saveSettings, saveToken, removeToken, tokenHint, fireTask } = useRuntime();
 	const dz = settings.discogs || {};
 	const [user, setUser] = useState(dz.username || "");
 	const [token, setToken] = useState("");
@@ -5860,7 +5867,6 @@ function DiscogsSection({ focus }) {
 			await saveSettings({ discogs: {
 				username: user.trim(),
 				hasToken: true,
-				last4: v.slice(-4),
 				savedAt: today(),
 				status: "pending",
 				msg: "",
@@ -5880,7 +5886,6 @@ function DiscogsSection({ focus }) {
 			await saveSettings({ discogs: {
 				username: dz.username || "",
 				hasToken: false,
-				last4: "",
 				status: "",
 				msg: "",
 				verifiedUser: "",
@@ -5911,7 +5916,7 @@ function DiscogsSection({ focus }) {
 			children: [
 				/* @__PURE__ */ jsxs("span", {
 					className: "font-mono text-sm tracking-wider",
-					children: ["••••••••", dz.last4]
+					children: ["••••••••", tokenHint]
 				}),
 				dz.status === "ok" ? /* @__PURE__ */ jsxs(Badge, {
 					size: "sm",
@@ -9171,7 +9176,7 @@ function undoWantPatch(r, w) {
 	return null;
 }
 function resPrompt(r, wallUrl, e) {
-	const url = /^https:\/\//.test(String(wallUrl || "")) ? String(wallUrl) : "";
+	const url = /^https:\/\/claude\.ai\/(code\/)?artifact\/[A-Za-z0-9_-]+$/.test(String(wallUrl || "")) ? String(wallUrl) : "";
 	return [
 		e ? `Follow up on my research from ${e.at && shortDate(e.at) || e.at}: "${(e.headline || firstSentence(e.summary)).replace(/[.!?]$/, "")}"` : "Research a record on my Vinyl Wall",
 		`Record: "${r.title}" by ${r.artist} (record ${r.id})`,

@@ -112,7 +112,7 @@ With `ArtifactData`, `set` the document `settings` / `site` on `WALL_URL`:
   "taskId": "<TASK_ID>",
   "url": "<WALL_URL>",
   "discogs": {},
-  "dataVersion": 2
+  "dataVersion": 3
 }
 ```
 
@@ -165,6 +165,10 @@ The wall's background task checks for new releases (background-task part E), and
    **Upgrade 2** (from v0.1.x):
    - *Re-match non-vinyl Discogs links.* v0.1.0 could link records to a CD, DVD or single. `list` `records` and, in one `batch`, `update` every document whose `discogsMatch` is exactly `"master main release"` with `{"discogsId": {"__delete__": true}, "discogsMatch": {"__delete__": true}, "needsSync": true}` (pin each to its version). Never touch records with any other `discogsMatch` value; the person chose those. If any were updated, start the background task once (`fire_trigger` with `taskId`): it re-matches them to vinyl and swaps the wrong wantlist entries.
    - *Shrink existing covers.* Older walls stored covers at full size (often 1000px, 100–300 KB). For each record with a `coverAsset` and no `coverOriginal`: read the asset (`Artifact` `action: "read"`, `path` = the asset id), shrink it in Python Pillow so the longest side is at most 500px, save as JPEG quality 82, upload it (`asset: true`), then `update` the record with `{"coverAsset": <new id>, "coverOriginal": <old id>}` (pin to its version; batch the updates). Skip a cover whose shrunk file isn't smaller. Don't delete the originals; `coverOriginal` keeps them recoverable.
+
+   **Upgrade 3** (from v1.0.x):
+   - *Keep the token's last 4 characters private.* Walls before 1.1 kept them in the shared `settings/site` (`discogs.last4`), where everyone the wall is shared with can read them. `get` `settings/site`: if `discogs.last4` is a non-empty string, `set` the document `discogsHint` in the collection `data/users/me` to `{"last4": <it>}` (the person's private data; Settings shows it beside their token). Then, if `discogs.last4` is there at all, `update` `settings/site` with `{"discogs": {"last4": {"__delete__": true}}}` (pin to its version).
+
 6. **Chat skill.** Read the number on the "Skill version" line of the downloaded `skills/vinyl-wall/SKILL.md`. If it's higher than `skillVersion` in `settings/site` (missing means `0`), offer the skill as in setup step 7, saying it replaces their saved copy, and `update` `skillVersion` if they save it. Otherwise skip this.
 7. **Unused images (only if the person asks to tidy up).** List the page's assets (`Artifact` `action: "list"`, `scope: "assets"`) and find ids that no record (`coverAsset`, `coverOriginal`) and no setting (`settings/site` `bg.assetId`, `uploads[].id`) refers to. Show them to the person and delete only the ones they approve.
 8. Tell the person what changed in one or two lines, from `$BASE/CHANGELOG.md`: the entries newer than the version they had (the `vinyl-wall-version` meta in the page you read in step 1; older pages have `const APP_VERSION`).

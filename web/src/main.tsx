@@ -51,7 +51,8 @@ async function runtime(): Promise<Window['claude'] | undefined> {
   // (with a task set up, so a verified token offers the Discogs import)
   if (q.has('dz')) {
     seed.docs['settings/site'].taskId ??= 'dev'
-    seed.docs['settings/site'].discogs = { username: 'ober37', hasToken: true, last4: 'wxyz', savedAt: '2026-10-23', checkedAt: '2026-10-23', status: q.get('dz'), verifiedUser: 'ober37', msg: q.get('dz') === 'error' ? 'Discogs says this token is invalid.' : '' }
+    seed.docs['data/users/u_me/discogsHint'] = { last4: 'wxyz' }
+    seed.docs['settings/site'].discogs = { username: 'ober37', hasToken: true, savedAt: '2026-10-23', checkedAt: '2026-10-23', status: q.get('dz'), verifiedUser: 'ober37', msg: q.get('dz') === 'error' ? 'Discogs says this token is invalid.' : '' }
   }
   return fakeClaude(seed, { canWrite: !q.has('ro') }).claude
 }

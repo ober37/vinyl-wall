@@ -77,5 +77,28 @@ check("run: a line per shop tried", lines == [f"Shopify one: {O}/search?q={{q}}"
 check("run: the defaults (no list saved) need nothing", S.run({}, site({}), NOW) == (None, []))
 check("run: nothing due, nothing to write", S.run({"shops": [shops[0], shops[3]]}, site({}), NOW)[0] is None)
 
+# --- only public https sites are fetched, and a redirect can't leave them (#188); DNS answers are canned
+import socket, urllib.error, urllib.request
+real_gai = socket.getaddrinfo
+DNS = {"shop.example": "93.184.216.34", "inside.example": "10.0.0.5", "linklocal.example": "169.254.169.254"}
+socket.getaddrinfo = lambda host, *a, **k: [(2, 1, 6, "", (DNS[host], 443))] if host in DNS else (_ for _ in ()).throw(OSError("no such host"))
+try:
+    check("public_url: a public https site", S.public_url("https://shop.example/search?q=x"))
+    for bad in ("http://shop.example/", "https://127.0.0.1/", "https://[::1]/", "https://10.1.2.3/", "https://localhost/",
+                "https://printer.local/", "https://inside.example/", "https://linklocal.example/", "https://user:pw@shop.example/",
+                "https://nowhere.example/", "ftp://shop.example/", ""):
+        check(f"public_url: refuses {bad or 'nothing'}", not S.public_url(bad))
+    check("get: a refused link isn't fetched", S.get("https://inside.example/") is None)
+    h, req = S._Redirects(), urllib.request.Request("https://shop.example/")
+    for to in ("http://shop.example/", "https://inside.example/"):
+        try:
+            h.redirect_request(req, None, 302, "Found", {}, to)
+            check(f"redirect: refuses {to}", False)
+        except urllib.error.URLError:
+            check(f"redirect: refuses {to}", True)
+    check("redirect: follows one to a public https page", h.redirect_request(req, None, 302, "Found", {}, "https://shop.example/s") is not None)
+finally:
+    socket.getaddrinfo = real_gai
+
 print(f"{fails} failed" if fails else "all passed")
 sys.exit(1 if fails else 0)
