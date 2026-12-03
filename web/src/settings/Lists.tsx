@@ -1,0 +1,102 @@
+import { useState } from 'react'
+import { Button } from '@appica/ui-react/button'
+import { Fieldset, FieldsetLegend } from '@appica/ui-react/fieldset'
+import { Input } from '@appica/ui-react/input'
+import { allLists, LIST_MAX, listName, onList, removeListPatch, renameListPatch } from '../model/lists'
+import type { Rec } from '../model/record'
+import { useRuntime } from '../runtime/runtime'
+import { Confirm } from '../sheet/Confirm'
+
+// Settings' lists (#215): each with how many records are on it, to rename or delete. A list is only its name on its records,
+// so both write each of them; deleting takes the name off and never removes a record
+export function ListsSection() {
+  const { records, mutate } = useRuntime()
+  const lists = allLists(records)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [draft, setDraft] = useState('')
+  const [deleting, setDeleting] = useState<string | null>(null)
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  // one write per record on the list; says if any didn't save, so trying again finishes it
+  const each = async (name: string, fn: (latest: Rec) => Record<string, unknown> | null, done: string) => {
+    setBusy(true)
+    let failed = 0
+    for (const r of records.filter((x) => !x.deleted && onList(x, name))) if (!(await mutate(r.id, fn))) failed++
+    setBusy(false)
+    setMsg(failed ? `${failed} record${failed > 1 ? 's' : ''} didn't save. Try again.` : done)
+  }
+  const rename = (from: string) => {
+    const to = listName(draft)
+    setEditing(null)
+    if (to && to !== from) each(from, (latest) => renameListPatch(latest, from, to), `Renamed to ${to}.`)
+  }
+
+  return (
+    <Fieldset>
+      <FieldsetLegend>Lists</FieldsetLegend>
+      {!lists.length ? (
+        <p className="text-foreground-muted text-sm">No lists yet. Put a record on one in its Edit.</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {lists.map((l) =>
+            editing === l.name ? (
+              <li key={l.name}>
+                <form
+                  className="flex flex-wrap items-center gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    rename(l.name)
+                  }}
+                >
+                  <Input aria-label={`New name for ${l.name}`} autoFocus maxLength={LIST_MAX} value={draft} onChange={(e) => setDraft(e.target.value)} className="min-w-40 flex-1" />
+                  <Button type="submit" size="sm" disabled={!listName(draft)}>
+                    Save
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>
+                    Cancel
+                  </Button>
+                </form>
+              </li>
+            ) : (
+              <li key={l.name} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="text-foreground-intense min-w-0 flex-1 break-words">
+                  {l.name} <span className="text-foreground-muted text-sm whitespace-nowrap">· {l.n} record{l.n > 1 ? 's' : ''}</span>
+                </span>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  aria-label={`Rename ${l.name}`}
+                  onClick={() => {
+                    setDraft(l.name)
+                    setEditing(l.name)
+                    setMsg('')
+                  }}
+                >
+                  Rename
+                </Button>
+                <Button size="sm" variant="ghost" disabled={busy} aria-label={`Delete ${l.name}`} onClick={() => setDeleting(l.name)}>
+                  Delete…
+                </Button>
+              </li>
+            ),
+          )}
+        </ul>
+      )}
+      <p role="status" className={msg ? 'text-foreground-muted text-sm' : 'sr-only'}>
+        {msg}
+      </p>
+      <Confirm
+        open={deleting !== null}
+        title={`Delete the list ${deleting}? Its records stay on the wall.`}
+        yes="Delete list"
+        onYes={() => {
+          const name = deleting!
+          each(name, (latest) => removeListPatch(latest, name), `Deleted ${name}. Its records are still on the wall.`)
+        }}
+        onClose={() => setDeleting(null)}
+      />
+    </Fieldset>
+  )
+}

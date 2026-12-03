@@ -5,7 +5,7 @@ description: Add, update or research records on the person's Vinyl Wall (a publi
 
 # Adding records to a Vinyl Wall
 
-Skill version 30.
+Skill version 31.
 
 The wall is a published artifact. Its records are documents in the page's `records` collection, read and written with `ArtifactData` on the wall's URL. If the chat wasn't started from the wall, find it with `Artifact` `action: "list"` (titled "Vinyl Wall" or the person's own title), or ask.
 
@@ -99,6 +99,10 @@ A record they only stream has `status: "stream"` and no copy of its own; add one
 - Wanted, or on order, to streaming: `status: "stream"`, note `"Moved to streaming."`.
 - Owned to streaming (they sold their copy but still stream it): `status: "stream"`, note `"Sold. Streaming it now."`, and empty `buyLinks` on the record and on each `moreCopies` entry. Leave Discogs alone: the wall never takes a sold record off it.
 - Streaming to wanted: `status: "wish"`, note `"Graduated from streaming to the hunt."`, `needsSync: true`. To ordered or owned, as for a wanted record they ordered or got.
+
+## Lists
+
+A list is a name they choose ("LW AOTY26") that any record can be on, whatever its status. A record keeps its lists' names in `lists` (`["LW AOTY26"]`); a list exists while a record has it. To put records on a list, `get` each and `update` it with `if_version` and `lists` (its existing names plus the new one, each once; names that differ only in capitals are the same list, so use the spelling already on the wall). An album on a list that isn't on the wall yet goes on as a new record with `lists` set; ask whether they own it, want it or stream it. Lists never go to Discogs, so no `needsSync`.
 
 ## The shop's website
 

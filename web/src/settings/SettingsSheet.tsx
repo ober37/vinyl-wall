@@ -17,6 +17,7 @@ import { APP_VERSION } from '../version'
 import { ImportView, LibrarySection, useLibrary } from './Library'
 import { BackgroundSection, HangingSection, PageSection } from './LookSections'
 import { ShopsSection } from './Shops'
+import { ListsSection } from './Lists'
 
 // a stored date as the page shows dates (Oct 23, 2026); the task's check-in time ("2026-10-25 20:05 UTC") on this
 // device's own calendar, so a check just after a save isn't dated the next day
@@ -398,6 +399,7 @@ export function SettingsSheet({ open, at, onClose }: { open: boolean; at?: 'top'
                   <TabsContent value="library" keepMounted className="flex flex-col gap-8">
                     <DiscogsSection focus={at === 'discogs'} />
                     <LibrarySection lib={lib} onImport={() => setView('import')} />
+                    <ListsSection />
                   </TabsContent>
                 )}
                 <TabsContent value="about" keepMounted>
