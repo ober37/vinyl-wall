@@ -5005,21 +5005,24 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 							"aria-label": "Lists",
 							value: listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x),
 							onValueChange: (v) => setListPick(v),
-							className: "flex-wrap gap-1.5",
+							className: "gap-1.5 max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:py-0.5 sm:flex-wrap",
 							children: wallLists.map((l) => /* @__PURE__ */ jsxs(Toggle, {
 								value: l.name,
 								"data-slot": "list-chip",
-								className: sideChip,
+								className: sideChip + " shrink-0",
 								children: [
 									/* @__PURE__ */ jsx(ListIcon, {}),
 									/* @__PURE__ */ jsx("b", {
 										className: "text-ink font-medium",
 										children: l.n
 									}),
-									/* @__PURE__ */ jsxs("span", { children: [/* @__PURE__ */ jsx("span", {
-										className: "sr-only",
-										children: " on "
-									}), l.name] })
+									/* @__PURE__ */ jsxs("span", {
+										className: "max-w-40 truncate",
+										children: [/* @__PURE__ */ jsx("span", {
+											className: "sr-only",
+											children: " on "
+										}), l.name]
+									})
 								]
 							}, l.name))
 						}),
@@ -5957,7 +5960,7 @@ function ListsSection() {
 							l.name,
 							" ",
 							/* @__PURE__ */ jsxs("span", {
-								className: "text-foreground-muted text-sm",
+								className: "text-foreground-muted text-sm whitespace-nowrap",
 								children: [
 									"· ",
 									l.n,
@@ -12466,6 +12469,7 @@ height:100%}
 .w-fit{width:fit-content}
 .w-full{width:100%}
 .max-w-6xl{max-width:var(--container-6xl)}
+.max-w-40{max-width:calc(var(--spacing) * 40)}
 .max-w-180{max-width:calc(var(--spacing) * 180)}
 .max-w-\[58ch\]{max-width:58ch}
 .max-w-\[calc\(100vw-2rem\)\]{max-width:calc(100vw - 2rem)}
@@ -13895,11 +13899,15 @@ overflow:hidden}
 .max-sm\:mb-3{margin-bottom:calc(var(--spacing) * 3)}
 .max-sm\:mb-4{margin-bottom:calc(var(--spacing) * 4)}
 .max-sm\:w-\[calc\(100vw-2rem\)\]{width:calc(100vw - 2rem)}
+.max-sm\:w-full{width:100%}
 .max-sm\:flex-col-reverse{flex-direction:column-reverse}
+.max-sm\:flex-nowrap{flex-wrap:nowrap}
 .max-sm\:items-stretch{align-items:stretch}
 .max-sm\:gap-3{gap:calc(var(--spacing) * 3)}
 .max-sm\:gap-4{gap:calc(var(--spacing) * 4)}
 .max-sm\:self-end{align-self:flex-end}
+.max-sm\:overflow-x-auto{overflow-x:auto}
+.max-sm\:py-0\.5{padding-block:calc(var(--spacing) * .5)}
 .max-sm\:pt-0{padding-top:0}
 .max-sm\:pb-28{padding-bottom:calc(var(--spacing) * 28)}
 .max-sm\:after\:absolute:after{content:var(--tw-content);
@@ -13933,6 +13941,7 @@ height:calc(var(--spacing) * 38)}
 .sm\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .sm\:grid-cols-\[2rem_1fr_auto\]{grid-template-columns:2rem 1fr auto}
 .sm\:flex-row{flex-direction:row}
+.sm\:flex-wrap{flex-wrap:wrap}
 .sm\:items-baseline{align-items:baseline}
 .sm\:items-center{align-items:center}
 .sm\:justify-between{justify-content:space-between}

@@ -320,20 +320,21 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                   ))}
                 </ToggleGroup>
               )}
-              {/* the lists (#215): each shows every record on it, whatever its status */}
+              {/* the lists (#215): each shows every record on it, whatever its status. On phones they keep to one row that
+                  scrolls sideways, so a few lists don't push the records down the screen; a long name ends in "…" */}
               {wallLists.length > 0 && (
                 <ToggleGroup
                   multiple
                   aria-label="Lists"
                   value={listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x)}
                   onValueChange={(v) => setListPick(v as string[])}
-                  className="flex-wrap gap-1.5"
+                  className="gap-1.5 max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:py-0.5 sm:flex-wrap"
                 >
                   {wallLists.map((l) => (
-                    <Toggle key={l.name} value={l.name} data-slot="list-chip" className={sideChip}>
+                    <Toggle key={l.name} value={l.name} data-slot="list-chip" className={sideChip + ' shrink-0'}>
                       <ListIcon />
                       <b className="text-ink font-medium">{l.n}</b>
-                      <span>
+                      <span className="max-w-40 truncate">
                         <span className="sr-only"> on </span>
                         {l.name}
                       </span>

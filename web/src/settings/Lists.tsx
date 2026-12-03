@@ -61,7 +61,7 @@ export function ListsSection() {
             ) : (
               <li key={l.name} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="text-foreground-intense min-w-0 flex-1 break-words">
-                  {l.name} <span className="text-foreground-muted text-sm">· {l.n} record{l.n > 1 ? 's' : ''}</span>
+                  {l.name} <span className="text-foreground-muted text-sm whitespace-nowrap">· {l.n} record{l.n > 1 ? 's' : ''}</span>
                 </span>
                 <Button
                   size="sm"
