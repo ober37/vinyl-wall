@@ -118,7 +118,8 @@ export function undoWantPatch(r: Rec, w: Wanted): Record<string, unknown> | null
 
 // the prompt Copy for Claude hands over: the record, the wall once settings know its address, and the entry followed up
 export function resPrompt(r: Rec, wallUrl: unknown, e?: Research): string {
-  const url = /^https:\/\//.test(String(wallUrl || '')) ? String(wallUrl) : ''
+  // only the wall's own claude.ai address, so a changed setting can't send the chat elsewhere (#188)
+  const url = /^https:\/\/claude\.ai\/(code\/)?artifact\/[A-Za-z0-9_-]+$/.test(String(wallUrl || '')) ? String(wallUrl) : ''
   return [
     e
       ? `Follow up on my research from ${(e.at && shortDate(e.at)) || e.at}: "${(e.headline || firstSentence(e.summary)).replace(/[.!?]$/, '')}"`

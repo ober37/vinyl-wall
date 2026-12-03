@@ -85,7 +85,8 @@ export function shopLink(s: Shop, r: { artist?: unknown; title?: unknown }) {
 }
 export const mapLink = (s: Shop) => (s.place ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${s.name} ${s.place}`) : '')
 export const telLink = (s: Shop) => (s.phone && /\d/.test(s.phone) ? 'tel:' + s.phone.replace(/[^\d+]/g, '') : '')
-export const mailLink = (s: Shop) => (s.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email) ? 'mailto:' + s.email : '')
+// a plain address only: no ?, &, =, # or %, so an address can't add a subject, body or other recipients (#188)
+export const mailLink = (s: Shop) => (s.email && /^[^\s@?&=#%]+@[^\s@?&=#%/]+\.[^\s@?&=#%/]+$/.test(s.email) ? 'mailto:' + s.email : '')
 // how to reach a local shop: the links it has, of Call, Email and Map
 export const reachOf = (s: Shop): [string, string][] =>
   s.kind === 'local' ? ([['Call', telLink(s)], ['Email', mailLink(s)], ['Map', mapLink(s)]] as [string, string][]).filter(([, u]) => u) : []

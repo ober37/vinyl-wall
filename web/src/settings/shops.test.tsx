@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { App } from '../App'
 import { doneMessage, exportFile, lookPatch, planImport, planSummary, shopsFrom, type Plan } from '../model/library'
-import { atShow, DEFAULT_SHOPS, mergeShops, sameSite, shopLine, shopLink, shopOf, shopOrder, shopSite, shopSuggest, shopsOf, shopWhere, siteUrl, unlistedShops, type Shop } from '../model/shops'
+import { atShow, DEFAULT_SHOPS, mailLink, mergeShops, sameSite, shopLine, shopLink, shopOf, shopOrder, shopSite, shopSuggest, shopsOf, shopWhere, siteUrl, unlistedShops, type Shop } from '../model/shops'
 import { fakeClaude } from '../runtime/fake'
 import { RuntimeProvider } from '../runtime/runtime'
 import { sample } from '../runtime/sample'
@@ -531,5 +531,14 @@ describe('shops: suggested as you type', () => {
     const g = screen.getByRole('group', { name: 'From one of these?' })
     await user.click(within(g).getByRole('button', { name: /harborrecords/ }))
     expect((screen.getByRole('combobox', { name: 'Bought from' }) as HTMLInputElement).value).toBe('Harbor Records')
+  })
+})
+
+describe('mailLink (#188)', () => {
+  const local = (email: string) => ({ id: 'l', name: 'L', kind: 'local' as const, email })
+  it('links a plain address', () => expect(mailLink(local('wicker@reckless.com'))).toBe('mailto:wicker@reckless.com'))
+  it("won't add a subject, body or other recipients", () => {
+    for (const bad of ['a@b.com?bcc=me@evil.com', 'a@b.com&body=hi', 'a?subject=x@b.com', 'a=b@c.com', 'a@b.com#x', 'a%40x@b.com', 'a@b.com/x'])
+      expect(mailLink(local(bad)), bad).toBe('')
   })
 })
