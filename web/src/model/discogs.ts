@@ -1,4 +1,4 @@
-import { runParts, type Rec } from './record'
+import { kindOf, runParts, type Rec } from './record'
 
 // discogsMatch values the background task's matcher writes (app/tools/discogs_sync.py): a release matched for you,
 // not one you chose. dev/test_discogs.py checks this list covers every value the matcher writes.
@@ -21,7 +21,7 @@ export type Sync = { state?: string; at?: string; where?: string; msg?: string }
 export const SYNC_FAILED = 'Sync failed'
 export function syncProblem(r: Rec, discogsOn: boolean): string {
   const s = (r.discogsSync || {}) as Sync
-  if (!discogsOn || r.needsSync) return ''
+  if (!discogsOn || r.needsSync || kindOf(r) === 'stream') return ''
   if (s.state === 'no-match') return 'No vinyl pressing found on Discogs'
   if (s.state === 'error') return SYNC_FAILED
   return ''

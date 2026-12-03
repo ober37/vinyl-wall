@@ -21,7 +21,7 @@ export type Order = { ci: number; copy: Copy; rec: Rec }
 
 export function ordersOf(r: Rec): Order[] {
   const k = kindOf(r)
-  if (k === 'wish') return []
+  if (k === 'wish' || k === 'stream') return []
   const C = wantCopies(r)
   const L: Order[] = k === 'ordered' ? [{ ci: 0, copy: C[0], rec: r }] : []
   C.forEach((c, i) => {

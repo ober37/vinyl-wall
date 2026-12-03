@@ -289,10 +289,12 @@ export function ViewBody({ r, msg, onMoved, onAddWhy, onEditCopy, want, setWant,
       ) : (
         canEdit && (
           <Button variant="soft" className="h-auto justify-start py-3 text-start whitespace-normal" onClick={onAddWhy}>
-            {own ? 'Why is this one on the wall? Add a few words…' : 'Why do you want this one? Add a few words…'}
+            {own ? 'Why is this one on the wall? Add a few words…' : k === 'stream' ? 'Why do you stream this one? Add a few words…' : 'Why do you want this one? Add a few words…'}
           </Button>
         )
       )}
+      {/* streaming has no task tab: its moves to the hunt, an order or the wall sit here (#214) */}
+      {canEdit && k === 'stream' && <StatusActions key={'status' + r.id + k} r={r} onMoved={onMoved} />}
       {msg && (
         <p role="status" className="text-foreground-muted text-sm">
           {msg}

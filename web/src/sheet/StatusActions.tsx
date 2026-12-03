@@ -17,7 +17,7 @@ import { SeenForm } from './Sightings'
 import { Tip } from '../wall/Tip'
 
 // View mode's status buttons on the hunt: Ordered it / Got it (asking which copy when it hunts several, then what was
-// paid), and Seen it, which leaves it on the hunt (#152). An order's It arrived is in its fold on the Order tab (#139)
+// paid), and Seen it, which leaves it on the hunt (#152). A streaming record has Want it on vinyl, Ordered it and Got it (#214). An order's It arrived is in its fold on the Order tab (#139)
 export function StatusActions({ r, onMoved }: { r: Rec; onMoved: (msg: string) => void }) {
   const { mutate, settings } = useRuntime()
   const [pick, setPick] = useState<'ordered' | 'own' | null>(null)
@@ -26,9 +26,9 @@ export function StatusActions({ r, onMoved }: { r: Rec; onMoved: (msg: string) =
   const [busy, setBusy] = useState(false)
   const [seen, setSeen] = useState(false)
   const k = kindOf(r)
-  if (k !== 'wish') return null
+  if (k !== 'wish' && k !== 'stream') return null
 
-  const move = async (to: 'ordered' | 'own', det?: Paid) => {
+  const move = async (to: 'ordered' | 'own' | 'wish', det?: Paid) => {
     setBusy(true)
     let msg = ''
     const ok = await mutate(r.id, (latest) => {
@@ -90,15 +90,23 @@ export function StatusActions({ r, onMoved }: { r: Rec; onMoved: (msg: string) =
 
   return (
     <div className="flex flex-wrap gap-3">
-      <Button disabled={busy} onClick={() => start('ordered')}>
+      {/* a streaming record graduates to the hunt, an order or the wall (#214) */}
+      {k === 'stream' && (
+        <Button disabled={busy} onClick={() => move('wish')}>
+          Want it on vinyl
+        </Button>
+      )}
+      <Button variant={k === 'stream' ? 'outline' : undefined} disabled={busy} onClick={() => start('ordered')}>
         Ordered it
       </Button>
       <Button variant="outline" disabled={busy} onClick={() => start('own')}>
         Got it
       </Button>
-      <Button variant="outline" disabled={busy} onClick={() => setSeen(true)}>
-        Seen it
-      </Button>
+      {k === 'wish' && (
+        <Button variant="outline" disabled={busy} onClick={() => setSeen(true)}>
+          Seen it
+        </Button>
+      )}
     </div>
   )
 }

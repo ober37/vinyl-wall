@@ -414,6 +414,8 @@ function OrderFields(p: { form: Form; set: Props['set'] }) {
 export function EditForm({ form, kind, set, change, title, focusWhy, onStatus, onRemove, isNew, autoFilled, focusCopy, r, connected, onConnect, onCancel }: Props) {
   const p = { form, set, auto: autoFilled }
   const own = kind === 'own'
+  // a streaming record has no copy to edit: what it had waits for it to graduate (#214)
+  const stream = kind === 'stream'
   const [confirm, setConfirm] = useState(false)
   const discogs = !isNew && r && (
     <DiscogsFields r={r} form={form} change={change} connected={!!connected} onConnect={onConnect} />
@@ -431,6 +433,7 @@ export function EditForm({ form, kind, set, change, title, focusWhy, onStatus, o
               ['own', 'Owned'],
               ['ordered', 'Ordered'],
               ['wish', 'Wanted'],
+              ['stream', 'Streaming'],
             ]}
           />
         </Fieldset>
@@ -448,7 +451,7 @@ export function EditForm({ form, kind, set, change, title, focusWhy, onStatus, o
       </Fieldset>
 
       <Fieldset>
-        <FieldsetLegend>{own ? "Why it's on the wall" : 'Why you want it'}</FieldsetLegend>
+        <FieldsetLegend>{own ? "Why it's on the wall" : stream ? 'Why you stream it' : 'Why you want it'}</FieldsetLegend>
         <Textarea
           className="field-sizing-content max-h-80"
           aria-label="Why"
@@ -459,6 +462,8 @@ export function EditForm({ form, kind, set, change, title, focusWhy, onStatus, o
           placeholder={
             own
               ? 'What makes this one special front to back: a favorite side, the track that hooked you, where you first heard it.'
+              : stream
+              ? 'What keeps you coming back: the track that hooked you, who put you onto it.'
               : 'What drew you to it: the track that hooked you, a show, who recommended it.'
           }
         />
@@ -479,7 +484,7 @@ export function EditForm({ form, kind, set, change, title, focusWhy, onStatus, o
           />
         </Fieldset>
       )}
-      {!own && (
+      {!own && !stream && (
         <CopiesEdit
           form={form}
           kind={kind}

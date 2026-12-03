@@ -1,6 +1,6 @@
 // The background task's side of the page, as in app/vinyl-wall.html: what's waiting for it (sent as the start message),
 // whether a run is under way, and the update check.
-import type { Rec } from './record'
+import { kindOf, type Rec } from './record'
 import { shopsOf } from './shops'
 
 export type Settings = Record<string, unknown> & {
@@ -49,7 +49,8 @@ export function pendingParts(records: Rec[], s: Settings, fresh: boolean, now = 
     (r) => r.needsEnrich || (!fresh && (!(r.coverAsset || r.coverBlocked) || !r.runtime) && lookDue(r, now)) || aboutPending(r, now),
   ).length
   if (look) w.push(`look up covers, details and album info (Part L) for ${look} record${look > 1 ? 's' : ''}`)
-  const sync = records.filter((r) => !r.example && (r.needsSync || r.deleted || !r.discogsSync)).length
+  // a streaming record never syncs (#214), unless it's removed: then what the wall put on Discogs comes off as for any record
+  const sync = records.filter((r) => !r.example && (r.deleted || (kindOf(r) !== 'stream' && (r.needsSync || !r.discogsSync)))).length
   if (now - (s.update?.checkedMs || 0) > 24 * 3600000) w.push('check for a newer release (Part E)')
   if (sync && dz.status === 'ok') w.push(`sync ${sync} record${sync > 1 ? 's' : ''} to Discogs (Part C)`)
   // a shop with a website and no search link, not tried in the last 30 days (shop_search.py's due) (#173)
@@ -66,7 +67,7 @@ export function pendingWork(records: Rec[], s: Settings): string {
 }
 // waiting for the task to push an edit to Discogs, while Discogs is connected. A library load's records are only checked
 // (needsSync "check"): most have nothing to change, so they don't show as busy
-export const syncing = (r: Rec, discogsOn: boolean) => discogsOn && r.needsSync === true && !r.example && !r.deleted
+export const syncing = (r: Rec, discogsOn: boolean) => discogsOn && r.needsSync === true && !r.example && !r.deleted && kindOf(r) !== 'stream'
 // what the wall shows as busy: the same dot and count for a lookup or a sync
 export const busy = (r: Rec, discogsOn: boolean) => lookingUp(r) || syncing(r, discogsOn)
 // what a manual lookup says while it runs (a title ending in "." doesn't get four dots)

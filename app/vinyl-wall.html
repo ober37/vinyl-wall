@@ -176,20 +176,23 @@ function SheetContent({ children, ...props }) {
 	});
 }
 // src/model/record.ts
-var kindOf$1 = (r) => r.status === "wish" ? "wish" : r.status === "ordered" ? "ordered" : "own";
+var kindOf$1 = (r) => r.status === "wish" ? "wish" : r.status === "ordered" ? "ordered" : r.status === "stream" ? "stream" : "own";
 var KIND_LABEL = {
 	own: "Owned",
 	ordered: "Ordered",
-	wish: "Wanted"
+	wish: "Wanted",
+	stream: "Streaming"
 };
 function wallOrder(records) {
 	const ord = records.filter((r) => kindOf$1(r) === "ordered").sort((a, b) => (a.eta || "9999").localeCompare(b.eta || "9999"));
 	const own = records.filter((r) => kindOf$1(r) === "own").sort((a, b) => (a.added || 0) - (b.added || 0));
 	const wish = records.filter((r) => kindOf$1(r) === "wish").sort((a, b) => (a.priority || 2) - (b.priority || 2) || (a.added || 0) - (b.added || 0));
+	const stream = records.filter((r) => kindOf$1(r) === "stream").sort((a, b) => (a.added || 0) - (b.added || 0));
 	return [
 		...own,
 		...ord,
-		...wish
+		...wish,
+		...stream
 	];
 }
 var coverUrl = (r) => r.coverAsset ? "/_blob/" + r.coverAsset : "";
@@ -799,7 +802,9 @@ function firstCopyChosen(r) {
 }
 function stillCopies(r) {
 	const C = wantCopies(r);
-	return (kindOf$1(r) === "wish" ? C.map((c, i) => [c, i]) : C.slice(1).map((c, i) => [c, i + 1])).filter(([c, i]) => i ? copyHas(c) && !copyOrdered(c) : firstCopyChosen(r));
+	const k = kindOf$1(r);
+	if (k === "stream") return [];
+	return (k === "wish" ? C.map((c, i) => [c, i]) : C.slice(1).map((c, i) => [c, i + 1])).filter(([c, i]) => i ? copyHas(c) && !copyOrdered(c) : firstCopyChosen(r));
 }
 var copiesLegend = (r) => (stillCopies(r).length > 1 ? "The copies you " : "The copy you ") + (kindOf$1(r) === "wish" ? "want" : "still want");
 function copyLabelShown(r, c, i) {
@@ -1276,7 +1281,7 @@ function pendingParts(records, s, fresh, now = Date.now()) {
 	if (dz.importRequested) w.push("import from Discogs (Part D): settings/site discogs.importRequested is true");
 	const look = live.filter((r) => r.needsEnrich || !fresh && (!(r.coverAsset || r.coverBlocked) || !r.runtime) && lookDue(r, now) || aboutPending(r, now)).length;
 	if (look) w.push(`look up covers, details and album info (Part L) for ${look} record${look > 1 ? "s" : ""}`);
-	const sync = records.filter((r) => !r.example && (r.needsSync || r.deleted || !r.discogsSync)).length;
+	const sync = records.filter((r) => !r.example && (r.deleted || kindOf$1(r) !== "stream" && (r.needsSync || !r.discogsSync))).length;
 	if (now - (s.update?.checkedMs || 0) > 864e5) w.push("check for a newer release (Part E)");
 	if (sync && dz.status === "ok") w.push(`sync ${sync} record${sync > 1 ? "s" : ""} to Discogs (Part C)`);
 	const shops = shopsOf(s).filter((x) => x.url && !x.search && !(typeof x.searchTried === "number" && now - x.searchTried <= 2592e6)).length;
@@ -1287,7 +1292,7 @@ function pendingWork(records, s) {
 	const w = pendingParts(records, s, false);
 	return "Started from the wall. Waiting now: " + (w.length ? w.join("; ") + ". Run only these parts, in the usual order." : "nothing specific; run every part and do whatever is pending.");
 }
-var syncing = (r, discogsOn) => discogsOn && r.needsSync === true && !r.example && !r.deleted;
+var syncing = (r, discogsOn) => discogsOn && r.needsSync === true && !r.example && !r.deleted && kindOf$1(r) !== "stream";
 var busy = (r, discogsOn) => lookingUp(r) || syncing(r, discogsOn);
 function lookupStatus(r) {
 	if (r.needsEnrich) return r.coverAsset || r.coverBlocked ? "Looking up details…" : "Looking up the cover and details…";
@@ -1819,7 +1824,8 @@ function RuntimeProvider({ claude, children }) {
 						...r,
 						...data
 					} : r);
-					if (data.needsSync) syncSoon();
+					const now = live.current.records.find((r) => r.id === id);
+					if (data.needsSync && !(now && kindOf$1(now) === "stream")) syncSoon();
 				}
 				setError("");
 				return !!patch;
@@ -3591,7 +3597,7 @@ function imageFile(u) {
 	return new File([a], "cover." + type.split("/")[1], { type });
 }
 var empty = (v) => v === void 0 || v === null || v === "" || (Array.isArray(v) ? !v.length : typeof v === "object" && !Object.keys(v).length);
-var statusOf = (d) => d.status === "wish" ? "wish" : d.status === "ordered" ? "ordered" : "own";
+var statusOf = (d) => d.status === "wish" ? "wish" : d.status === "ordered" ? "ordered" : d.status === "stream" ? "stream" : "own";
 var ALBUM_FIELDS = [
 	"title",
 	"artist",
@@ -4153,18 +4159,20 @@ var FKEYS = [
 	"ord",
 	"p1",
 	"p2",
-	"p3"
+	"p3",
+	"str"
 ];
 var FLABEL = {
 	own: "owned",
 	ord: "on the way",
 	p1: "top want",
 	p2: "want",
-	p3: "someday"
+	p3: "someday",
+	str: "streaming"
 };
 function fkey(r) {
 	const k = kindOf$1(r);
-	return k === "ordered" ? "ord" : k === "wish" ? r.priority == 1 ? "p1" : r.priority == 3 ? "p3" : "p2" : "own";
+	return k === "ordered" ? "ord" : k === "wish" ? r.priority == 1 ? "p1" : r.priority == 3 ? "p3" : "p2" : k === "stream" ? "str" : "own";
 }
 var fold = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 var words = (q) => fold(q).split(/\s+/).filter(Boolean);
@@ -4192,7 +4200,7 @@ function shownList(records, filter, query, only) {
 	return {
 		n,
 		on,
-		list: all.filter((r) => (!on.length || on.includes(fkey(r))) && (!only || only(r)) && (!w.length || matches(r, w)))
+		list: all.filter((r) => (on.length ? on.includes(fkey(r)) : w.length > 0 || fkey(r) !== "str") && (!only || only(r)) && (!w.length || matches(r, w)))
 	};
 }
 // src/model/status.ts
@@ -4201,12 +4209,36 @@ function movePatch(r, to, det, ci) {
 	if (to === from) return null;
 	const t = today();
 	const notes = notesOf(r);
+	const had = from === "wish" && (to === "own" || to === "ordered");
 	const patch = {
 		status: to,
-		...from === "wish" ? pickPatch(r, ci ?? 0) : {}
+		...had ? pickPatch(r, ci ?? 0) : {}
 	};
 	const said = det ? [det.paid ? "$" + det.paid : "", det.shop ? "from " + det.shop : ""].filter(Boolean).join(" ") : "";
 	let msg = "Moved back to the hunt.";
+	if (to === "stream") {
+		notes.push({
+			d: t,
+			t: from === "own" ? "Sold. Streaming it now." : "Moved to streaming."
+		});
+		msg = from === "own" ? "Marked as sold. Streaming it now." : "Moved to streaming.";
+		if (from === "own") {
+			const has = (c) => !!c && typeof c === "object" && Array.isArray(c.buyLinks) && c.buyLinks.length > 0;
+			const more = Array.isArray(r.moreCopies) ? r.moreCopies : [];
+			if (has(r)) patch.buyLinks = [];
+			if (more.some(has)) patch.moreCopies = more.map((c) => has(c) ? {
+				...c,
+				buyLinks: []
+			} : c);
+		}
+	}
+	if (to === "wish" && from === "stream") {
+		notes.push({
+			d: t,
+			t: "Graduated from streaming to the hunt."
+		});
+		msg = "Graduated to the hunt.";
+	}
 	if (to === "own") {
 		patch.acquired = t;
 		if (from === "ordered") {
@@ -4245,13 +4277,13 @@ function movePatch(r, to, det, ci) {
 			if (r.shopUrl) patch.shopUrl = "";
 		}
 	}
-	if (from === "wish" && to !== "wish") {
+	if (had) {
 		const link = linkFor(buyHosts(movedCopy(r, ci).buyLinks), det?.shop ?? String(r.shop || ""));
 		const had = "shopUrl" in patch ? patch.shopUrl : r.shopUrl;
 		if (det?.shopUrl) patch.shopUrl = det.shopUrl;
 		else if (link && !had) patch.shopUrl = link;
 	}
-	if (from === "wish" && to !== "wish") {
+	if (had) {
 		const rd = movedCopy(r, ci).releaseDate;
 		if (to === "ordered" && rd > t) Object.assign(patch, {
 			orderStatus: "preorder",
@@ -4259,7 +4291,7 @@ function movePatch(r, to, det, ci) {
 		});
 		if (rd || r.releaseDate) patch.releaseDate = "";
 	}
-	if (to !== "wish") patch.notes = notes;
+	if (to !== "wish" || from === "stream") patch.notes = notes;
 	return {
 		patch,
 		msg
@@ -4358,7 +4390,7 @@ var said = (det) => [det.paid ? "$" + det.paid : "", det.shop ? "from " + det.sh
 var noOrder = Object.fromEntries(ORDER_KEYS.map((k) => [k, ""]));
 function ordersOf(r) {
 	const k = kindOf$1(r);
-	if (k === "wish") return [];
+	if (k === "wish" || k === "stream") return [];
 	const C = wantCopies(r);
 	const L = k === "ordered" ? [{
 		ci: 0,
@@ -4684,7 +4716,7 @@ var bgStyle = (bg) => bg.kind === "photo" ? {
 	"--dim-light": bg.light + "%",
 	"--photo-pos": bg.pos
 } : void 0;
-var Sleeve = memo(function Sleeve({ id, title, artist, meta, cover, hue, tagText, tagTone, looking, example, onOpen }) {
+var Sleeve = memo(function Sleeve({ id, title, artist, meta, cover, hue, tagText, tagTone, looking, example, stream, onOpen }) {
 	const tag = tagText ? {
 		text: tagText,
 		tone: tagTone
@@ -4701,12 +4733,12 @@ var Sleeve = memo(function Sleeve({ id, title, artist, meta, cover, hue, tagText
 				"data-testid": "sleeve",
 				"data-id": id,
 				onClick: () => onOpen(id),
-				"aria-label": `Open ${title} by ${artist}${tag ? ", " + tag.text.replace(/ · /g, ", ") : ""}${looking ? ", syncing" : ""}`,
+				"aria-label": `Open ${title} by ${artist}${stream ? ", streaming" : ""}${tag ? ", " + tag.text.replace(/ · /g, ", ") : ""}${looking ? ", syncing" : ""}`,
 				className: "group block w-full cursor-pointer text-start outline-offset-4 focus-visible:outline-2 focus-visible:outline-(--focus-ring)",
 				children: [/* @__PURE__ */ jsxs("div", {
 					className: "sleeve-box transition-transform group-active:scale-[0.975]",
 					children: [
-						/* @__PURE__ */ jsx("div", {
+						!stream && /* @__PURE__ */ jsx("div", {
 							className: "disc",
 							style: { "--disc-label": `hsl(${hue} 60% 45%)` }
 						}),
@@ -4834,7 +4866,7 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 							className: "bg-wall/70 rounded-full before:rounded-full before:bg-transparent",
 							onClick: () => onShare({
 								list,
-								total: records.length,
+								total: records.length - (on.includes("str") ? 0 : n.str || 0),
 								filtered: on.length > 0 || syncOnly || seenOnly,
 								searched: searching && !!q.trim()
 							}),
@@ -4858,7 +4890,7 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 							onValueChange: (v) => setFilter(v),
 							className: "flex-wrap gap-1.5",
 							children: FKEYS.filter((k) => n[k]).map((k) => /* @__PURE__ */ jsx(Tip, {
-								label: k === "own" ? "" : `${n[k]} ${FLABEL[k]}`,
+								label: k === "own" || k === "str" ? "" : `${n[k]} ${FLABEL[k]}`,
 								narrow: true,
 								children: /* @__PURE__ */ jsxs(Toggle, {
 									value: k,
@@ -4878,7 +4910,7 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 										}),
 										" ",
 										/* @__PURE__ */ jsx("span", {
-											className: k === "own" ? "" : "max-sm:sr-only",
+											className: k === "own" || k === "str" ? "" : "max-sm:sr-only",
 											children: FLABEL[k]
 										})
 									]
@@ -4958,7 +4990,7 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 		children: onAdd ? "Nothing hanging yet. Add a record you own, or one you're hunting for." : "Nothing hanging yet."
 	}) : !list.length ? /* @__PURE__ */ jsx("div", {
 		className: "on-photo text-ink-2 flex flex-wrap items-center gap-3 text-sm",
-		children: /* @__PURE__ */ jsx("span", { children: seenOnly && !syncOnly ? q.trim() && searching ? `Nothing seen lately matches “${q}”${on.length ? " with this filter" : ""}.` : "Nothing seen lately with this filter." : syncOnly ? q.trim() && searching ? `Nothing syncing matches “${q}”${on.length ? " with this filter" : ""}.` : "Nothing syncing with this filter." : `Nothing on the wall matches “${q}”${on.length ? " with this filter" : ""}.` })
+		children: /* @__PURE__ */ jsx("span", { children: seenOnly && !syncOnly ? q.trim() && searching ? `Nothing seen lately matches “${q}”${on.length ? " with this filter" : ""}.` : "Nothing seen lately with this filter." : syncOnly ? q.trim() && searching ? `Nothing syncing matches “${q}”${on.length ? " with this filter" : ""}.` : "Nothing syncing with this filter." : !(searching && q.trim()) && !on.length ? "Only streaming records so far. Pick streaming to see them." : `Nothing on the wall matches “${q}”${on.length ? " with this filter" : ""}.` })
 	}) : /* @__PURE__ */ jsx("ul", {
 		className: `rack ${lowHang ? "max-sm:pt-0" : ""}`,
 		"data-hang": hang,
@@ -4974,6 +5006,7 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 			tagTone: hangTag(r)?.tone ?? "paper",
 			looking: busy(r),
 			example: !!r.example,
+			stream: kindOf$1(r) === "stream",
 			onOpen
 		}, r.id))
 	})] });
@@ -6361,7 +6394,7 @@ function releaseOf(v) {
 var SYNC_FAILED = "Sync failed";
 function syncProblem(r, discogsOn) {
 	const s = r.discogsSync || {};
-	if (!discogsOn || r.needsSync) return "";
+	if (!discogsOn || r.needsSync || kindOf$1(r) === "stream") return "";
 	if (s.state === "no-match") return "No vinyl pressing found on Discogs";
 	if (s.state === "error") return SYNC_FAILED;
 	return "";
@@ -7266,6 +7299,7 @@ function EditForm({ form, kind, set, change, title, focusWhy, onStatus, onRemove
 		auto: autoFilled
 	};
 	const own = kind === "own";
+	const stream = kind === "stream";
 	const [confirm, setConfirm] = useState(false);
 	const discogs = !isNew && r && /* @__PURE__ */ jsx(DiscogsFields, {
 		r,
@@ -7284,7 +7318,8 @@ function EditForm({ form, kind, set, change, title, focusWhy, onStatus, onRemove
 				options: [
 					["own", "Owned"],
 					["ordered", "Ordered"],
-					["wish", "Wanted"]
+					["wish", "Wanted"],
+					["stream", "Streaming"]
 				]
 			})] }),
 			/* @__PURE__ */ jsxs(Fieldset, { children: [/* @__PURE__ */ jsx(FieldsetLegend, { children: "The record" }), /* @__PURE__ */ jsxs("div", {
@@ -7318,14 +7353,14 @@ function EditForm({ form, kind, set, change, title, focusWhy, onStatus, onRemove
 					})
 				]
 			})] }),
-			/* @__PURE__ */ jsxs(Fieldset, { children: [/* @__PURE__ */ jsx(FieldsetLegend, { children: own ? "Why it's on the wall" : "Why you want it" }), /* @__PURE__ */ jsx(Textarea, {
+			/* @__PURE__ */ jsxs(Fieldset, { children: [/* @__PURE__ */ jsx(FieldsetLegend, { children: own ? "Why it's on the wall" : stream ? "Why you stream it" : "Why you want it" }), /* @__PURE__ */ jsx(Textarea, {
 				className: "field-sizing-content max-h-80",
 				"aria-label": "Why",
 				rows: 3,
 				autoFocus: focusWhy,
 				value: form.why,
 				onChange: (e) => set("why", e.target.value),
-				placeholder: own ? "What makes this one special front to back: a favorite side, the track that hooked you, where you first heard it." : "What drew you to it: the track that hooked you, a show, who recommended it."
+				placeholder: own ? "What makes this one special front to back: a favorite side, the track that hooked you, where you first heard it." : stream ? "What keeps you coming back: the track that hooked you, who put you onto it." : "What drew you to it: the track that hooked you, a show, who recommended it."
 			})] }),
 			kind === "wish" && /* @__PURE__ */ jsxs(Fieldset, { children: [/* @__PURE__ */ jsx(FieldsetLegend, { children: "Priority" }), /* @__PURE__ */ jsx(Segmented, {
 				label: "Priority",
@@ -7337,7 +7372,7 @@ function EditForm({ form, kind, set, change, title, focusWhy, onStatus, onRemove
 					["3", "Someday"]
 				]
 			})] }),
-			!own && /* @__PURE__ */ jsx(CopiesEdit, {
+			!own && !stream && /* @__PURE__ */ jsx(CopiesEdit, {
 				form,
 				kind,
 				change,
@@ -7529,7 +7564,8 @@ function NewRecordSheet({ open, onClose, onCreated }) {
 						options: [
 							["own", "I own it"],
 							["ordered", "On order"],
-							["wish", "I want it"]
+							["wish", "I want it"],
+							["stream", "I stream it"]
 						]
 					})] }),
 					!details && hangIt,
@@ -8430,7 +8466,8 @@ function Listening({ r }) {
 var PLACEHOLDER = {
 	own: "Add a note about this record…",
 	ordered: "Shipping update, a note from the seller…",
-	wish: "A store you checked, a price you saw…"
+	wish: "A store you checked, a price you saw…",
+	stream: "A track that stuck, where you heard it…"
 };
 var gone = () => {
 	throw new Error("This note changed elsewhere. Try again.");
@@ -8685,7 +8722,8 @@ function StatusActions({ r, onMoved }) {
 	const [ci, setCi] = useState(0);
 	const [busy, setBusy] = useState(false);
 	const [seen, setSeen] = useState(false);
-	if (kindOf$1(r) !== "wish") return null;
+	const k = kindOf$1(r);
+	if (k !== "wish" && k !== "stream") return null;
 	const move = async (to, det) => {
 		setBusy(true);
 		let msg = "";
@@ -8738,7 +8776,13 @@ function StatusActions({ r, onMoved }) {
 	return /* @__PURE__ */ jsxs("div", {
 		className: "flex flex-wrap gap-3",
 		children: [
+			k === "stream" && /* @__PURE__ */ jsx(Button, {
+				disabled: busy,
+				onClick: () => move("wish"),
+				children: "Want it on vinyl"
+			}),
 			/* @__PURE__ */ jsx(Button, {
+				variant: k === "stream" ? "outline" : void 0,
 				disabled: busy,
 				onClick: () => start("ordered"),
 				children: "Ordered it"
@@ -8749,7 +8793,7 @@ function StatusActions({ r, onMoved }) {
 				onClick: () => start("own"),
 				children: "Got it"
 			}),
-			/* @__PURE__ */ jsx(Button, {
+			k === "wish" && /* @__PURE__ */ jsx(Button, {
 				variant: "outline",
 				disabled: busy,
 				onClick: () => setSeen(true),
@@ -9784,8 +9828,12 @@ function ViewBody({ r, msg, onMoved, onAddWhy, onEditCopy, want, setWant, tab, s
 				variant: "soft",
 				className: "h-auto justify-start py-3 text-start whitespace-normal",
 				onClick: onAddWhy,
-				children: own ? "Why is this one on the wall? Add a few words…" : "Why do you want this one? Add a few words…"
+				children: own ? "Why is this one on the wall? Add a few words…" : k === "stream" ? "Why do you stream this one? Add a few words…" : "Why do you want this one? Add a few words…"
 			}),
+			canEdit && k === "stream" && /* @__PURE__ */ jsx(StatusActions, {
+				r,
+				onMoved
+			}, "status" + r.id + k),
 			msg && /* @__PURE__ */ jsx("p", {
 				role: "status",
 				className: "text-foreground-muted text-sm",
@@ -10022,7 +10070,7 @@ function RecordSheet({ id, onClose, onBack, onDiscogs }) {
 	const moveTo = (to, ci) => {
 		if (!r) return;
 		flush();
-		if (to !== "wish" && ci === void 0 && kindOf$1(r) === "wish" && pickable(r).length > 1) return setPick(to);
+		if ((to === "own" || to === "ordered") && ci === void 0 && kindOf$1(r) === "wish" && pickable(r).length > 1) return setPick(to);
 		setPick(null);
 		let m = "";
 		mutate(r.id, (latest) => {
@@ -10135,7 +10183,7 @@ function RecordSheet({ id, onClose, onBack, onDiscogs }) {
 								children: [
 									/* @__PURE__ */ jsx(Badge, {
 										size: "sm",
-										variant: k === "own" ? "success" : k === "ordered" ? "info" : "secondary",
+										variant: k === "own" ? "success" : k === "ordered" ? "info" : k === "stream" ? "outline" : "secondary",
 										children: k === "wish" ? PRIORITY[r.priority == 1 ? 0 : r.priority == 3 ? 2 : 1] : KIND_LABEL[k]
 									}),
 									k === "own" && ordersOf(r).length > 0 && /* @__PURE__ */ jsxs(Badge, {

@@ -5,7 +5,7 @@ description: Add, update or research records on the person's Vinyl Wall (a publi
 
 # Adding records to a Vinyl Wall
 
-Skill version 29.
+Skill version 30.
 
 The wall is a published artifact. Its records are documents in the page's `records` collection, read and written with `ArtifactData` on the wall's URL. If the chat wasn't started from the wall, find it with `Artifact` `action: "list"` (titled "Vinyl Wall" or the person's own title), or ask.
 
@@ -16,7 +16,7 @@ The wall is a published artifact. Its records are documents in the page's `recor
 `set` a new document in `records` with a fresh random id (20 letters and digits), shaped like the wall's own Add a record:
 
 - `title`, `artist`: required.
-- `status`: `"own"` (they have it), `"ordered"` (on its way) or `"wish"` (hunting for it).
+- `status`: `"own"` (they have it), `"ordered"` (on its way), `"wish"` (hunting for it) or `"stream"` (they only stream it: no vinyl, kept off the wall unless its filter is picked, and never synced to Discogs).
 - `notes`: `[]`. `added`: now in milliseconds. `priority`: `2` (on a wish, `1` is Top want and `3` is Someday).
 - `needsEnrich: true`, so the wall looks up the cover, year, label and album info. Leave `coverAsset`, `year` and `label` to that lookup unless the person gives them.
 - The pressing, often from photos of the record: `pressing` (e.g. "2015 Analogue Productions 45rpm reissue"), `label`, `catalog` (the catalog number), `discogsId` (the Discogs release number, as a number) and `matrix`, the runouts as `"Side A: <runout> · Side B: <runout>"`, one entry per side, joined by " · ".
@@ -91,6 +91,14 @@ When they say an ordered record arrived (its own order, not a copy on order: see
 - `acquired`: the date, under the same rule as a new record (today when they say it came today).
 - `notes`: the existing notes plus `{"d": "<today, YYYY-MM-DD>", "t": "Arrived from <shop>. Hung it on the wall."}` (just `"Arrived. Hung it on the wall."` when it has no `shop`).
 - Grades, as below.
+
+## Streaming
+
+A record they only stream has `status: "stream"` and no copy of its own; add one with just the album's fields. Moving a record to or from streaming is an `update` with `if_version` that keeps its plays, notes and copies, with a dated note (`{"d": "<today, YYYY-MM-DD>", "t": …}`) added to `notes`:
+
+- Wanted, or on order, to streaming: `status: "stream"`, note `"Moved to streaming."`.
+- Owned to streaming (they sold their copy but still stream it): `status: "stream"`, note `"Sold. Streaming it now."`, and empty `buyLinks` on the record and on each `moreCopies` entry. Leave Discogs alone: the wall never takes a sold record off it.
+- Streaming to wanted: `status: "wish"`, note `"Graduated from streaming to the hunt."`, `needsSync: true`. To ordered or owned, as for a wanted record they ordered or got.
 
 ## The shop's website
 

@@ -234,7 +234,7 @@ export function imageFile(u: string): File {
 // wins. Lists gain what the wall lacks and never lose an entry
 const empty = (v: unknown) =>
   v === undefined || v === null || v === '' || (Array.isArray(v) ? !v.length : typeof v === 'object' && !Object.keys(v as object).length)
-const statusOf = (d: Data) => (d.status === 'wish' ? 'wish' : d.status === 'ordered' ? 'ordered' : 'own')
+const statusOf = (d: Data) => (d.status === 'wish' ? 'wish' : d.status === 'ordered' ? 'ordered' : d.status === 'stream' ? 'stream' : 'own')
 // a record's facts about the album and its pressing fill in whatever its status; what belongs to one status (what was paid,
 // grades, an order's tracking, a hunt's budget) only when the wall and the file agree on it, so a wanted record doesn't
 // pick up a price and grades from a copy owned elsewhere

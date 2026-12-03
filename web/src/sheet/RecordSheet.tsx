@@ -142,7 +142,7 @@ export function RecordSheet({ id, onClose, onBack, onDiscogs }: { id: string | n
   const moveTo = (to: Kind, ci?: number) => {
     if (!r) return
     flush()
-    if (to !== 'wish' && ci === undefined && kindOf(r) === 'wish' && pickable(r).length > 1) return setPick(to)
+    if ((to === 'own' || to === 'ordered') && ci === undefined && kindOf(r) === 'wish' && pickable(r).length > 1) return setPick(to)
     setPick(null)
     let m = ''
     mutate(r.id, (latest) => {
@@ -260,7 +260,7 @@ export function RecordSheet({ id, onClose, onBack, onDiscogs }: { id: string | n
                 </DrawerTitle>
                 <DrawerDescription data-base-ui-swipe-ignore="">{by}</DrawerDescription>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <Badge size="sm" variant={k === 'own' ? 'success' : k === 'ordered' ? 'info' : 'secondary'}>
+                  <Badge size="sm" variant={k === 'own' ? 'success' : k === 'ordered' ? 'info' : k === 'stream' ? 'outline' : 'secondary'}>
                     {k === 'wish' ? PRIORITY[r.priority == 1 ? 0 : r.priority == 3 ? 2 : 1] : KIND_LABEL[k]}
                   </Badge>
                   {/* an owned record's copies on order (#139) */}

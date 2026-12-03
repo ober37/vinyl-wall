@@ -148,6 +148,7 @@ export function NewRecordSheet({ open, onClose, onCreated }: {
                 ['own', 'I own it'],
                 ['ordered', 'On order'],
                 ['wish', 'I want it'],
+                ['stream', 'I stream it'],
               ]}
             />
           </Fieldset>

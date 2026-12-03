@@ -15,6 +15,7 @@ Mapping:
   status own      -> Collection (Uncategorized), Media/Sleeve condition + Notes fields
   status wish     -> Wantlist with notes (priority, target pressing, budget)
   status ordered  -> Wantlist with notes ("On order from ...")
+  status stream   -> never synced: Discogs is left as it was (#214)
   moreCopies      -> each copy with a release id is on the wantlist too, with its own notes (an order's, for a copy on
                      order, #139); a copy that goes
                      (removed, or the record deleted) comes off it. discogsSync.copyRids holds what the wall put there.
@@ -514,6 +515,9 @@ def main():
     writes, report, left = [], [], 0
     for doc_id, ver, d in load(src, versions):
         if d.get("example"):
+            continue
+        # a streaming record never syncs, not even with --all (#214); removed, what the wall put on Discogs comes off as usual
+        if d.get("status") == "stream" and not d.get("deleted"):
             continue
         if not (do_all or d.get("needsSync") or d.get("deleted") or not d.get("discogsSync")):
             continue
