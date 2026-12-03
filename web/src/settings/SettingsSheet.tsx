@@ -104,7 +104,7 @@ function DiscogsImport({ dz }: { dz: Discogs }) {
 }
 
 function DiscogsSection({ focus }: { focus?: boolean }) {
-  const { settings, saveSettings, saveToken, removeToken, fireTask } = useRuntime()
+  const { settings, saveSettings, saveToken, removeToken, tokenHint, fireTask } = useRuntime()
   const dz = (settings.discogs || {}) as Discogs
   const [user, setUser] = useState(dz.username || '')
   const [token, setToken] = useState('')
@@ -139,7 +139,7 @@ function DiscogsSection({ focus }: { focus?: boolean }) {
       setToken('')
       setReplacing(false)
       await saveSettings({
-        discogs: { username: user.trim(), hasToken: true, last4: v.slice(-4), savedAt: today(), status: 'pending', msg: '', verifiedUser: '', checkedAt: '' },
+        discogs: { username: user.trim(), hasToken: true, savedAt: today(), status: 'pending', msg: '', verifiedUser: '', checkedAt: '' },
       })
       setStatus('')
       fireTask({ asked: true })
@@ -151,7 +151,7 @@ function DiscogsSection({ focus }: { focus?: boolean }) {
   const remove = async () => {
     try {
       await removeToken()
-      await saveSettings({ discogs: { username: dz.username || '', hasToken: false, last4: '', status: '', msg: '', verifiedUser: '', savedAt: '', checkedAt: '' } })
+      await saveSettings({ discogs: { username: dz.username || '', hasToken: false, status: '', msg: '', verifiedUser: '', savedAt: '', checkedAt: '' } })
     } catch (e) {
       setStatus("Couldn't remove it: " + ((e as { message?: string }).message || String(e)))
     }
@@ -169,7 +169,7 @@ function DiscogsSection({ focus }: { focus?: boolean }) {
       </Field>
       {dz.hasToken && (
         <div className="bg-wall flex flex-wrap items-center gap-3 rounded-(--radius-xs) p-3">
-          <span className="font-mono text-sm tracking-wider">••••••••{dz.last4}</span>
+          <span className="font-mono text-sm tracking-wider">••••••••{tokenHint}</span>
           {dz.status === 'ok' ? (
             <Badge size="sm" variant="success">
               Verified{dz.verifiedUser ? ' as ' + dz.verifiedUser : ''}

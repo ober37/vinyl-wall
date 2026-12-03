@@ -68,6 +68,8 @@ type Runtime = {
   assetIds: () => Promise<Set<string> | null>
   // the viewer's Discogs token, in their private data (the background task reads data/users/me/discogs)
   saveToken: (token: string) => Promise<void>
+  // the last 4 characters of the viewer's saved token, from their private discogsHint doc ('' when none) (#188)
+  tokenHint: string
   removeToken: () => Promise<void>
   // start the background task with what's waiting; at most once a minute (now skips that wait), one run at a time;
   // asked: the owner asked for it, so say why when it can't start
@@ -111,6 +113,7 @@ export function RuntimeProvider({ claude, children }: { claude: Window['claude']
   const [setups, setSetups] = useState<Setup[]>([])
   const [canEdit, setCanEdit] = useState(false)
   const [myId, setMyId] = useState<string | null>(null)
+  const [tokenHint, setTokenHint] = useState('')
   const [hasMcp, setHasMcp] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -164,6 +167,14 @@ export function RuntimeProvider({ claude, children }: { claude: Window['claude']
       if (!alive) return
       setCanEdit(edit)
       setMyId(id)
+      // the token's last 4, kept in the viewer's private data beside the token, never in the shared settings (#188)
+      if (id)
+        unsubs.push(
+          d.doc('data/users/' + id + '/discogsHint').onSnapshot(
+            (snap) => setTokenHint(snap.exists ? String((snap.data() as { last4?: unknown })?.last4 ?? '') : ''),
+            () => {},
+          ),
+        )
       // a settings failure leaves the default look; only the records decide the page's status
       unsubs.push(
         d.doc('settings/site').onSnapshot(
@@ -450,6 +461,7 @@ export function RuntimeProvider({ claude, children }: { claude: Window['claude']
   }
 
   const secret = () => (myId && db.current ? db.current.collection('data/users/' + myId).doc('discogs') : null)
+  const hint = () => (myId && db.current ? db.current.collection('data/users/' + myId).doc('discogsHint') : null)
 
   const value = useMemo<Runtime>(
     () => ({
@@ -503,10 +515,13 @@ export function RuntimeProvider({ claude, children }: { claude: Window['claude']
         // said as it is, not as a failed save
         if (!ref) throw Object.assign(new Error('Sign in to claude.ai to save your token.'), { code: 'signed-out' })
         await ref.set({ token, savedAt: new Date().toISOString() })
+        await hint()?.set({ last4: token.slice(-4) })
       },
       removeToken: async () => {
         await secret()?.delete()
+        await hint()?.delete()
       },
+      tokenHint,
       hasDownloads,
       saveFile: async (filename, data) => {
         if (!downloads.current) throw { code: 'unavailable', message: "Saving files isn't available here." }
@@ -533,7 +548,7 @@ export function RuntimeProvider({ claude, children }: { claude: Window['claude']
       flushSync,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [status, records, settings, artists, gear, setups, canEdit, myId, hasMcp, hasAssets, hasDownloads, error, notice],
+    [status, records, settings, artists, gear, setups, canEdit, myId, tokenHint, hasMcp, hasAssets, hasDownloads, error, notice],
   )
 
   return <Ctx value={value}>{children}</Ctx>

@@ -73,7 +73,7 @@ if(q.get("data")){try{const x=new XMLHttpRequest();x.open("GET",q.get("data"),fa
 const site=data.settings.site;
 if(q.has("empty")){data.records={};data.gear={}}
 if(!q.has("nomcp")) site.taskId="trig_preview";
-if(q.has("dz")){site.discogs={username:"tester",hasToken:true,last4:"ABCD",status:"ok",verifiedUser:"tester",importMsg:""};
+if(q.has("dz")){site.discogs={username:"tester",hasToken:true,status:"ok",verifiedUser:"tester",importMsg:""};data["data/users/u1"]={discogsHint:{last4:"ABCD"}};
   if(q.has("stale")) Object.assign(site.discogs,{importRequested:true,importRequestedAt:now-15*60000})}
 const up=q.get("up");
 if(up) site.update={available:{latest:"9.0.0",checkedMs:now},none:{latest:"0.0.1",checkedMs:now}}[up];

@@ -159,7 +159,7 @@ describe('Settings: checking for a release', () => {
 })
 
 describe('Settings: Discogs', () => {
-  const verified = { discogs: { username: 'bob', hasToken: true, last4: 'abcd', status: 'ok', verifiedUser: 'bob' } }
+  const verified = { discogs: { username: 'bob', hasToken: true, status: 'ok', verifiedUser: 'bob' } }
 
   it('saves the username as it is typed, without a check while there is no token', async () => {
     const { fake, user, site } = setup()
@@ -221,14 +221,15 @@ describe('Settings: Discogs', () => {
     await user.type(within(sheet).getByLabelText('Personal access token'), 'zyxwvutsrq9876543210newt')
     await user.click(within(sheet).getByRole('button', { name: 'Save token' }))
     await waitFor(() => expect(fake.store['data/users/u_me']?.discogs).toMatchObject({ token: 'zyxwvutsrq9876543210newt' }))
-    await waitFor(() => expect(site().discogs).toMatchObject({ username: 'bob', hasToken: true, last4: 'newt', status: 'pending', verifiedUser: '' }))
+    await waitFor(() => expect(site().discogs).toMatchObject({ username: 'bob', hasToken: true, status: 'pending', verifiedUser: '' }))
+    expect(fake.store['data/users/u_me'].discogsHint).toEqual({ last4: 'newt' })
     await waitFor(() => expect(fires(fake)).toHaveLength(1))
   })
 
   it('asks before removing the token, and keeps it when you back out', async () => {
     const { fake, user, site } = setup({
       site: verified,
-      seed: (s) => (s.collections = { 'data/users/u_me': { discogs: { token: 'abcdefghij0123456789abcd' } } }),
+      seed: (s) => (s.collections = { 'data/users/u_me': { discogs: { token: 'abcdefghij0123456789abcd' }, discogsHint: { last4: 'abcd' } } }),
     })
     const sheet = await openSettings(user, 'Library')
     await user.click(within(sheet).getByRole('button', { name: 'Remove token' }))
@@ -237,7 +238,9 @@ describe('Settings: Discogs', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
     expect(fake.store['data/users/u_me'].discogs).toMatchObject({ token: 'abcdefghij0123456789abcd' })
-    expect(site().discogs).toMatchObject({ hasToken: true, last4: 'abcd' })
+    expect(site().discogs).toMatchObject({ hasToken: true })
+    expect(fake.store['data/users/u_me'].discogsHint).toEqual({ last4: 'abcd' })
+    expect(within(sheet).getByText('••••••••abcd')).toBeTruthy()
   })
 })
 

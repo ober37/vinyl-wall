@@ -174,14 +174,14 @@ describe('Settings: tabs', () => {
   })
 
   it('marks Library when Discogs turned the token down', async () => {
-    const { user } = setup({ discogs: { username: 'bob', hasToken: true, last4: 'abcd', status: 'error' } })
+    const { user } = setup({ discogs: { username: 'bob', hasToken: true, status: 'error' } })
     const sheet = await openSettings(user)
     expect(within(sheet).getByRole('tab', { name: 'Library (Discogs needs attention)' })).toBeTruthy()
   })
 })
 
 describe('Settings: Discogs import and help', () => {
-  const verified = { discogs: { username: 'bob', hasToken: true, last4: 'abcd', status: 'ok', verifiedUser: 'bob' } }
+  const verified = { discogs: { username: 'bob', hasToken: true, status: 'ok', verifiedUser: 'bob' } }
 
   it('starts the import at once, even straight after another start', async () => {
     const { fake, user, site } = setup(verified)
@@ -205,7 +205,7 @@ describe('Settings: Discogs import and help', () => {
   })
 
   it('offers no import until the token is verified, and links to GitHub for help', async () => {
-    const { user } = setup({ discogs: { username: 'bob', hasToken: true, last4: 'abcd', status: 'pending' } })
+    const { user } = setup({ discogs: { username: 'bob', hasToken: true, status: 'pending' } })
     const sheet = await openSettings(user, 'Library')
     expect(within(sheet).queryByText("Bring in what's already on Discogs")).toBeNull()
     await user.click(within(sheet).getByRole('tab', { name: 'About' }))
