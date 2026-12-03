@@ -82,4 +82,33 @@ check("update: a failed publish puts the saved prompt back, said before the step
       re.search(r"publish fails.*`update_trigger` the task back to the prompt you saved in step 3", intro, re.S)
       and "wall is unchanged" in intro)
 
+# --- the task checks each script before running it (#187): its hashes are this release's scripts, and the check passes
+# the real file and stops a changed one
+import hashlib, shutil, subprocess, tempfile
+tools = os.path.join(root, "app", "tools")
+scripts = {f[:-3]: hashlib.sha256(open(os.path.join(tools, f), "rb").read()).hexdigest() for f in os.listdir(tools) if f.endswith(".py")}
+m = re.search(r"^SCRIPT CHECK: .*?(python3 -I -c '.*?' <workdir>/tools/<name>\.py\.txt)", task, re.M)
+cmd = m.group(1) if m else ""
+listed = dict(re.findall(r'"(\w+)":"([0-9a-f]{64})"', cmd))
+check("task: SCRIPT CHECK lists every script's sha256", listed == scripts,
+      sorted(k for k in set(listed) | set(scripts) if listed.get(k) != scripts.get(k)) or "no check found")
+check("task: SCRIPT CHECK comes before the parts", m and task.find("SCRIPT CHECK:") < task.find("PART L"))
+
+
+def run_check(name, body):
+    w = tempfile.mkdtemp()
+    os.makedirs(os.path.join(w, "tools"))
+    with open(os.path.join(w, "tools", name + ".py.txt"), "wb") as fh:
+        fh.write(body)
+    r = subprocess.run(["sh", "-c", cmd.replace("<workdir>", w).replace("<name>", name)], capture_output=True, text=True)
+    shutil.rmtree(w)
+    return r.returncode, r.stdout.strip()
+
+
+if cmd and scripts:
+    real = open(os.path.join(tools, "lookup.py"), "rb").read()
+    check("task: SCRIPT CHECK passes this release's script", run_check("lookup", real) == (0, "script ok"), run_check("lookup", real))
+    check("task: SCRIPT CHECK stops a changed script", run_check("lookup", real + b"\n# changed\n") == (1, "script CHANGED: lookup"))
+    check("task: SCRIPT CHECK stops a script it doesn't know", run_check("extra", real)[0] == 1)
+
 sys.exit(1 if fails else 0)
