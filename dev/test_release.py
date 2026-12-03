@@ -70,4 +70,16 @@ ups = [int(n) for n in re.findall(r"\*\*Upgrade (\d+)\*\*", section(setup, "Upda
 dv = re.search(r'"dataVersion":\s*(\d+)', section(setup, "5."))
 check("data: a new install's dataVersion is the highest Upgrade", ups and dv and int(dv.group(1)) == max(ups), (ups, dv and dv.group(1)))
 
+# --- an update that fails part-way puts the task back (#201): step 3 keeps the old prompt before changing it, and the
+# rule for restoring it is said once, before the steps, so it covers every later one
+upd = section(setup, "Updating")
+intro, _, steps = upd.partition("\n1. ")
+step3 = re.search(r"^3\. (.*)$", steps, re.M)
+step3 = step3.group(1) if step3 else ""
+keep, change = step3.find("keep its current prompt"), step3.find("`update_trigger` that task")
+check("update: step 3 keeps the task's prompt before changing it", 0 <= keep < change, (keep, change))
+check("update: a failed publish puts the saved prompt back, said before the steps",
+      re.search(r"publish fails.*`update_trigger` the task back to the prompt you saved in step 3", intro, re.S)
+      and "wall is unchanged" in intro)
+
 sys.exit(1 if fails else 0)
