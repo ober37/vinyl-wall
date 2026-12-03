@@ -3357,6 +3357,49 @@ async function shrinkImage(file, max, quality, api = browser) {
 		return file;
 	}
 }
+var listName = (v) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 40) : "";
+var listKey = (v) => listName(v).toLowerCase();
+function listsOf(r) {
+	const seen = /* @__PURE__ */ new Set();
+	return (Array.isArray(r.lists) ? r.lists : []).map(listName).filter((x) => x && !seen.has(x.toLowerCase()) && !!seen.add(x.toLowerCase()));
+}
+var onList = (r, name) => listsOf(r).some((x) => x.toLowerCase() === listKey(name));
+function allLists(records) {
+	const m = /* @__PURE__ */ new Map();
+	for (const r of records) if (!r.deleted) for (const x of listsOf(r)) {
+		const e = m.get(x.toLowerCase());
+		if (e) e.n++;
+		else m.set(x.toLowerCase(), {
+			name: x,
+			n: 1
+		});
+	}
+	return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, void 0, {
+		sensitivity: "base",
+		numeric: true
+	}));
+}
+function addListPatch(r, name) {
+	const n = listName(name);
+	return n && !onList(r, n) ? { lists: [...listsOf(r), n] } : null;
+}
+function removeListPatch(r, name) {
+	return onList(r, name) ? { lists: listsOf(r).filter((x) => x.toLowerCase() !== listKey(name)) } : null;
+}
+function renameListPatch(r, from, to) {
+	const n = listName(to);
+	if (!n || !onList(r, from)) return null;
+	const L = listsOf(r).map((x) => x.toLowerCase() === listKey(from) ? n : x);
+	const out = L.filter((x, i) => L.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i);
+	return JSON.stringify(out) === JSON.stringify(listsOf(r)) ? null : { lists: out };
+}
+function mergeLists(wall, file) {
+	const add = listsOf({
+		id: "",
+		lists: file
+	}).filter((x) => !onList(wall, x));
+	return add.length ? [...listsOf(wall), ...add] : null;
+}
 // src/model/library.ts
 var nowUTC = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace("T", " ") + " UTC";
 var libNorm = (s) => String(s || "").toLowerCase().replace(/\s*\(\d+\)|\*/g, "").replace(/&/g, " and ").split(/[^a-z0-9]+/).filter((w) => w && w !== "the").join("");
@@ -3543,7 +3586,8 @@ var IMPORT_FIELDS = [
 	"aboutAt",
 	"aboutV",
 	"artistRef",
-	"aboutBlocked"
+	"aboutBlocked",
+	"lists"
 ];
 var ARTIST_FIELDS = {
 	name: "string",
@@ -3580,6 +3624,10 @@ function importable(d) {
 		id: "",
 		buyLinks: r.buyLinks
 	})[0].buyLinks;
+	if (r.lists !== void 0) r.lists = listsOf({
+		id: "",
+		lists: r.lists
+	});
 	if (r.releaseDate !== void 0) r.releaseDate = wantCopies({
 		id: "",
 		releaseDate: r.releaseDate
@@ -3637,7 +3685,8 @@ var STATUS_FIELDS = {
 		"budget",
 		"buyLinks",
 		"releaseDate"
-	]
+	],
+	stream: []
 };
 function addMissing(wall, file, k) {
 	if (!Array.isArray(file)) return null;
@@ -3675,6 +3724,8 @@ function fillPatch(w, raw) {
 	}
 	const notes = addMissing(w.notes, f.notes, noteKey);
 	if (notes) p.notes = notes;
+	const lists = mergeLists(w, f.lists);
+	if (lists) p.lists = lists;
 	const log = addMissing(w.researchLog, f.researchLog, entryKey$1);
 	if (log) p.researchLog = log;
 	const seen = addMissing(w.sightings, f.sightings, entryKey$1);
@@ -4192,15 +4243,18 @@ function countByKey(list) {
 	for (const r of list) n[fkey(r)] = (n[fkey(r)] || 0) + 1;
 	return n;
 }
-function shownList(records, filter, query, only) {
+function shownList(records, filter, query, only, lists = []) {
 	const all = wallOrder(records);
 	const n = countByKey(all);
 	const on = FKEYS.filter((k) => filter.includes(k) && n[k]);
 	const w = words(query);
+	const L = lists.filter((x) => all.some((r) => onList(r, x)));
+	const listed = (r) => !L.length || L.some((x) => onList(r, x));
 	return {
 		n,
 		on,
-		list: all.filter((r) => (on.length ? on.includes(fkey(r)) : w.length > 0 || fkey(r) !== "str") && (!only || only(r)) && (!w.length || matches(r, w)))
+		lists: L,
+		list: all.filter((r) => (on.length ? on.includes(fkey(r)) : L.length > 0 || w.length > 0 || fkey(r) !== "str") && listed(r) && (!only || only(r)) && (!w.length || matches(r, w)))
 	};
 }
 // src/model/status.ts
@@ -4663,6 +4717,23 @@ function useWallFilter() {
 	};
 	return [filter, set];
 }
+function useListFilter() {
+	const [lists, setLists] = useState(() => {
+		try {
+			const v = JSON.parse(localStorage.getItem("rw.lists") || "[]");
+			return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+		} catch {
+			return [];
+		}
+	});
+	const set = (v) => {
+		setLists(v);
+		try {
+			localStorage.setItem("rw.lists", JSON.stringify(v));
+		} catch {}
+	};
+	return [lists, set];
+}
 var wallFocus = () => document.querySelector("[data-slot=\"syncing-chip\"]") ?? document.querySelector("[aria-label=\"Show on the wall\"] button");
 var PlusIcon = () => /* @__PURE__ */ jsx("svg", {
 	viewBox: "0 0 24 24",
@@ -4686,6 +4757,16 @@ var SearchIcon = () => /* @__PURE__ */ jsxs("svg", {
 		cy: "11",
 		r: "6.5"
 	}), /* @__PURE__ */ jsx("path", { d: "M16 16l4.5 4.5" })]
+});
+var ListIcon = () => /* @__PURE__ */ jsx("svg", {
+	viewBox: "0 0 24 24",
+	fill: "none",
+	stroke: "currentColor",
+	strokeWidth: "2",
+	strokeLinecap: "round",
+	"aria-hidden": "true",
+	className: "size-3.5 shrink-0",
+	children: /* @__PURE__ */ jsx("path", { d: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" })
 });
 var ShareIcon = () => /* @__PURE__ */ jsxs("svg", {
 	viewBox: "0 0 24 24",
@@ -4791,6 +4872,8 @@ var Sleeve = memo(function Sleeve({ id, title, artist, meta, cover, hue, tagText
 });
 function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear, welcome }) {
 	const [filter, setFilter] = useWallFilter();
+	const [listPick, setListPick] = useListFilter();
+	const wallLists = allLists(records);
 	const [searching, setSearching] = useState(false);
 	const [query, setQuery] = useState("");
 	const q = useDeferredValue(query);
@@ -4813,7 +4896,7 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 		size: "sm",
 		className: "bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis gap-1.5 px-2.5! font-mono text-[0.8125rem] ring-1"
 	});
-	const { n, on, list } = shownList(records, filter, searching ? q : "", only);
+	const { n, on, lists: listsOn, list } = shownList(records, filter, searching ? q : "", only, listPick);
 	const focused = useRef(null);
 	useEffect(() => {
 		const track = (e) => focused.current = e.target;
@@ -4866,8 +4949,8 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 							className: "bg-wall/70 rounded-full before:rounded-full before:bg-transparent",
 							onClick: () => onShare({
 								list,
-								total: records.length - (on.includes("str") ? 0 : n.str || 0),
-								filtered: on.length > 0 || syncOnly || seenOnly,
+								total: records.length - (on.includes("str") || listsOn.length ? 0 : n.str || 0),
+								filtered: on.length > 0 || listsOn.length > 0 || syncOnly || seenOnly,
 								searched: searching && !!q.trim()
 							}),
 							children: /* @__PURE__ */ jsx(ShareIcon, {})
@@ -4916,6 +4999,29 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 									]
 								})
 							}, k))
+						}),
+						wallLists.length > 0 && /* @__PURE__ */ jsx(ToggleGroup, {
+							multiple: true,
+							"aria-label": "Lists",
+							value: listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x),
+							onValueChange: (v) => setListPick(v),
+							className: "flex-wrap gap-1.5",
+							children: wallLists.map((l) => /* @__PURE__ */ jsxs(Toggle, {
+								value: l.name,
+								"data-slot": "list-chip",
+								className: sideChip,
+								children: [
+									/* @__PURE__ */ jsx(ListIcon, {}),
+									/* @__PURE__ */ jsx("b", {
+										className: "text-ink font-medium",
+										children: l.n
+									}),
+									/* @__PURE__ */ jsxs("span", { children: [/* @__PURE__ */ jsx("span", {
+										className: "sr-only",
+										children: " on "
+									}), l.name] })
+								]
+							}, l.name))
 						}),
 						seenN > 0 && /* @__PURE__ */ jsx(Tip, {
 							label: `${seenN} wanted record${seenN === 1 ? "" : "s"} seen in a shop in the last 30 days`,
@@ -4990,7 +5096,7 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 		children: onAdd ? "Nothing hanging yet. Add a record you own, or one you're hunting for." : "Nothing hanging yet."
 	}) : !list.length ? /* @__PURE__ */ jsx("div", {
 		className: "on-photo text-ink-2 flex flex-wrap items-center gap-3 text-sm",
-		children: /* @__PURE__ */ jsx("span", { children: seenOnly && !syncOnly ? q.trim() && searching ? `Nothing seen lately matches “${q}”${on.length ? " with this filter" : ""}.` : "Nothing seen lately with this filter." : syncOnly ? q.trim() && searching ? `Nothing syncing matches “${q}”${on.length ? " with this filter" : ""}.` : "Nothing syncing with this filter." : !(searching && q.trim()) && !on.length ? "Only streaming records so far. Pick streaming to see them." : `Nothing on the wall matches “${q}”${on.length ? " with this filter" : ""}.` })
+		children: /* @__PURE__ */ jsx("span", { children: seenOnly && !syncOnly ? q.trim() && searching ? `Nothing seen lately matches “${q}”${on.length ? " with this filter" : ""}.` : "Nothing seen lately with this filter." : syncOnly ? q.trim() && searching ? `Nothing syncing matches “${q}”${on.length ? " with this filter" : ""}.` : "Nothing syncing with this filter." : searching && q.trim() ? `Nothing on the wall matches “${q}”${on.length || listsOn.length ? " with this filter" : ""}.` : listsOn.length ? `Nothing on ${listsOn.length > 1 ? "these lists" : "this list"} with this filter.` : "Only streaming records so far. Pick streaming to see them." })
 	}) : /* @__PURE__ */ jsx("ul", {
 		className: `rack ${lowHang ? "max-sm:pt-0" : ""}`,
 		"data-hang": hang,
@@ -5785,6 +5891,122 @@ function ShopsSection() {
 		]
 	});
 }
+// src/settings/Lists.tsx
+function ListsSection() {
+	const { records, mutate } = useRuntime();
+	const lists = allLists(records);
+	const [editing, setEditing] = useState(null);
+	const [draft, setDraft] = useState("");
+	const [deleting, setDeleting] = useState(null);
+	const [msg, setMsg] = useState("");
+	const [busy, setBusy] = useState(false);
+	const each = async (name, fn, done) => {
+		setBusy(true);
+		let failed = 0;
+		for (const r of records.filter((x) => !x.deleted && onList(x, name))) if (!await mutate(r.id, fn)) failed++;
+		setBusy(false);
+		setMsg(failed ? `${failed} record${failed > 1 ? "s" : ""} didn't save. Try again.` : done);
+	};
+	const rename = (from) => {
+		const to = listName(draft);
+		setEditing(null);
+		if (to && to !== from) each(from, (latest) => renameListPatch(latest, from, to), `Renamed to ${to}.`);
+	};
+	return /* @__PURE__ */ jsxs(Fieldset, { children: [
+		/* @__PURE__ */ jsx(FieldsetLegend, { children: "Lists" }),
+		!lists.length ? /* @__PURE__ */ jsx("p", {
+			className: "text-foreground-muted text-sm",
+			children: "No lists yet. Put a record on one in its Edit."
+		}) : /* @__PURE__ */ jsx("ul", {
+			className: "flex flex-col gap-2",
+			children: lists.map((l) => editing === l.name ? /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsxs("form", {
+				className: "flex flex-wrap items-center gap-2",
+				onSubmit: (e) => {
+					e.preventDefault();
+					rename(l.name);
+				},
+				children: [
+					/* @__PURE__ */ jsx(Input, {
+						"aria-label": `New name for ${l.name}`,
+						autoFocus: true,
+						maxLength: 40,
+						value: draft,
+						onChange: (e) => setDraft(e.target.value),
+						className: "min-w-40 flex-1"
+					}),
+					/* @__PURE__ */ jsx(Button, {
+						type: "submit",
+						size: "sm",
+						disabled: !listName(draft),
+						children: "Save"
+					}),
+					/* @__PURE__ */ jsx(Button, {
+						type: "button",
+						size: "sm",
+						variant: "ghost",
+						onClick: () => setEditing(null),
+						children: "Cancel"
+					})
+				]
+			}) }, l.name) : /* @__PURE__ */ jsxs("li", {
+				className: "flex flex-wrap items-center gap-x-3 gap-y-1",
+				children: [
+					/* @__PURE__ */ jsxs("span", {
+						className: "text-foreground-intense min-w-0 flex-1 break-words",
+						children: [
+							l.name,
+							" ",
+							/* @__PURE__ */ jsxs("span", {
+								className: "text-foreground-muted text-sm",
+								children: [
+									"· ",
+									l.n,
+									" record",
+									l.n > 1 ? "s" : ""
+								]
+							})
+						]
+					}),
+					/* @__PURE__ */ jsx(Button, {
+						size: "sm",
+						variant: "ghost",
+						disabled: busy,
+						"aria-label": `Rename ${l.name}`,
+						onClick: () => {
+							setDraft(l.name);
+							setEditing(l.name);
+							setMsg("");
+						},
+						children: "Rename"
+					}),
+					/* @__PURE__ */ jsx(Button, {
+						size: "sm",
+						variant: "ghost",
+						disabled: busy,
+						"aria-label": `Delete ${l.name}`,
+						onClick: () => setDeleting(l.name),
+						children: "Delete…"
+					})
+				]
+			}, l.name))
+		}),
+		/* @__PURE__ */ jsx("p", {
+			role: "status",
+			className: msg ? "text-foreground-muted text-sm" : "sr-only",
+			children: msg
+		}),
+		/* @__PURE__ */ jsx(Confirm, {
+			open: deleting !== null,
+			title: `Delete the list ${deleting}? Its records stay on the wall.`,
+			yes: "Delete list",
+			onYes: () => {
+				const name = deleting;
+				each(name, (latest) => removeListPatch(latest, name), `Deleted ${name}. Its records are still on the wall.`);
+			},
+			onClose: () => setDeleting(null)
+		})
+	] });
+}
 // src/settings/SettingsSheet.tsx
 var day = (d) => {
 	const s = String(d || "");
@@ -6232,10 +6454,14 @@ function SettingsSheet({ open, at, onClose }) {
 							value: "library",
 							keepMounted: true,
 							className: "flex flex-col gap-8",
-							children: [/* @__PURE__ */ jsx(DiscogsSection, { focus: at === "discogs" }), /* @__PURE__ */ jsx(LibrarySection, {
-								lib,
-								onImport: () => setView("import")
-							})]
+							children: [
+								/* @__PURE__ */ jsx(DiscogsSection, { focus: at === "discogs" }),
+								/* @__PURE__ */ jsx(LibrarySection, {
+									lib,
+									onImport: () => setView("import")
+								}),
+								/* @__PURE__ */ jsx(ListsSection, {})
+							]
 						}),
 						/* @__PURE__ */ jsx(TabsContent, {
 							value: "about",
@@ -6855,6 +7081,67 @@ function CopiesEdit({ form, kind, change, isNew, auto, focusCopy, r, discogs, co
 		})
 	] });
 }
+// src/sheet/ListsEdit.tsx
+function ListsEdit({ r, onSaved }) {
+	const { records, mutate } = useRuntime();
+	const [name, setName] = useState("");
+	const mine = listsOf(r);
+	const others = allLists(records).filter((l) => !onList(r, l.name));
+	const save = (fn) => mutate(r.id, fn).then((ok) => ok && onSaved("Saved"));
+	const add = (n) => save((latest) => addListPatch(latest, n));
+	return /* @__PURE__ */ jsxs(Fieldset, { children: [
+		/* @__PURE__ */ jsx(FieldsetLegend, { children: "Lists" }),
+		mine.length > 0 && /* @__PURE__ */ jsx("ul", {
+			"aria-label": "On these lists",
+			className: "flex flex-wrap gap-2",
+			children: mine.map((x) => /* @__PURE__ */ jsxs("li", {
+				className: "bg-background-muted text-foreground-intense flex items-center gap-1 rounded-full ps-3 text-sm",
+				children: [x, /* @__PURE__ */ jsx(Button, {
+					size: "icon-sm",
+					variant: "ghost",
+					className: "rounded-full",
+					"aria-label": `Take it off ${x}`,
+					onClick: () => save((latest) => removeListPatch(latest, x)),
+					children: "×"
+				})]
+			}, x))
+		}),
+		others.length > 0 && /* @__PURE__ */ jsx("div", {
+			role: "group",
+			"aria-label": "Add to a list",
+			className: "flex flex-wrap gap-2",
+			children: others.map((l) => /* @__PURE__ */ jsxs(Button, {
+				size: "sm",
+				variant: "outline",
+				onClick: () => add(l.name),
+				children: ["+ ", l.name]
+			}, l.name))
+		}),
+		/* @__PURE__ */ jsxs("form", {
+			className: "flex max-w-sm gap-2",
+			onSubmit: (e) => {
+				e.preventDefault();
+				if (!listName(name)) return;
+				add(name);
+				setName("");
+			},
+			children: [/* @__PURE__ */ jsx(Input, {
+				"aria-label": "New list",
+				placeholder: "A new list, e.g. Best of 2026",
+				maxLength: 40,
+				value: name,
+				onChange: (e) => setName(e.target.value),
+				className: "flex-1"
+			}), /* @__PURE__ */ jsx(Button, {
+				type: "submit",
+				size: "sm",
+				variant: "outline",
+				disabled: !listName(name),
+				children: "Add"
+			})]
+		})
+	] });
+}
 // src/sheet/ShopInput.tsx
 function ShopInput({ value, onChange, onPick, placeholder }) {
 	const { settings } = useRuntime();
@@ -7292,7 +7579,7 @@ function OrderFields(p) {
 		]
 	});
 }
-function EditForm({ form, kind, set, change, title, focusWhy, onStatus, onRemove, isNew, autoFilled, focusCopy, r, connected, onConnect, onCancel }) {
+function EditForm({ form, kind, set, change, title, focusWhy, onStatus, onRemove, isNew, autoFilled, focusCopy, r, connected, onConnect, onCancel, onSaved }) {
 	const p = {
 		form,
 		set,
@@ -7417,6 +7704,10 @@ function EditForm({ form, kind, set, change, title, focusWhy, onStatus, onRemove
 					set: s
 				}),
 				onCancel
+			}),
+			!isNew && r && onSaved && /* @__PURE__ */ jsx(ListsEdit, {
+				r,
+				onSaved
 			}),
 			!isNew && /* @__PURE__ */ jsxs(Fragment$1, { children: [/* @__PURE__ */ jsx(Button, {
 				variant: "outline",
@@ -10280,6 +10571,7 @@ function RecordSheet({ id, onClose, onBack, onDiscogs }) {
 							focusWhy,
 							onStatus: (to) => moveTo(to),
 							onCancel: cancelOrder,
+							onSaved: setSaved,
 							onRemove: removeIt,
 							autoFilled: Array.isArray(r.autoFilled) ? r.autoFilled : [],
 							focusCopy,
@@ -11599,6 +11891,7 @@ runtime().then((claude) => createRoot(document.getElementById("root")).render(/*
 --color-white:#fff;
 --spacing:.25rem;
 --container-xs:20rem;
+--container-sm:24rem;
 --container-md:28rem;
 --container-xl:36rem;
 --container-6xl:72rem;
@@ -12178,6 +12471,7 @@ height:100%}
 .max-w-\[calc\(100vw-2rem\)\]{max-width:calc(100vw - 2rem)}
 .max-w-full{max-width:100%}
 .max-w-md{max-width:var(--container-md)}
+.max-w-sm{max-width:var(--container-sm)}
 .max-w-xl{max-width:var(--container-xl)}
 .max-w-xs{max-width:var(--container-xs)}
 .min-w-0{min-width:0}
@@ -12279,6 +12573,7 @@ margin-inline-end:calc(calc(var(--border-width) * -1) * calc(1 - var(--tw-space-
 :where(.space-x-\(--border-width\)>:not(:last-child)){--tw-space-x-reverse:0;
 margin-inline-start:calc(var(--border-width) * var(--tw-space-x-reverse));
 margin-inline-end:calc(var(--border-width) * calc(1 - var(--tw-space-x-reverse)))}
+.gap-y-1{row-gap:var(--spacing)}
 .gap-y-1\.5{row-gap:calc(var(--spacing) * 1.5)}
 .gap-y-2{row-gap:calc(var(--spacing) * 2)}
 .gap-y-4{row-gap:calc(var(--spacing) * 4)}
@@ -12434,6 +12729,7 @@ border-style:dashed}
 .py-4{padding-block:calc(var(--spacing) * 4)}
 .py-7{padding-block:calc(var(--spacing) * 7)}
 .ps-0\.5{padding-inline-start:calc(var(--spacing) * .5)}
+.ps-3{padding-inline-start:calc(var(--spacing) * 3)}
 .ps-3\.5{padding-inline-start:calc(var(--spacing) * 3.5)}
 .ps-4{padding-inline-start:calc(var(--spacing) * 4)}
 .ps-4\!{padding-inline-start:calc(var(--spacing) * 4)!important}

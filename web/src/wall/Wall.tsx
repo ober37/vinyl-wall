@@ -6,6 +6,7 @@ import { Toggle } from '@appica/ui-react/toggle'
 import { ROUND, Tip, TipGroup } from './Tip'
 import { ToggleGroup } from '@appica/ui-react/toggle-group'
 import { FKEYS, FLABEL, shownList, type FKey } from '../model/filter'
+import { allLists } from '../model/lists'
 import type { Shown } from '../model/share'
 import { hangTag } from '../model/copyOrders'
 import { RECENT_DAYS, recentSighting } from '../model/sightings'
@@ -42,6 +43,26 @@ function useWallFilter() {
   }
   return [filter, set] as const
 }
+// the lists picked (#215), remembered the same way
+function useListFilter() {
+  const [lists, setLists] = useState<string[]>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem('rw.lists') || '[]')
+      return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []
+    } catch {
+      return []
+    }
+  })
+  const set = (v: string[]) => {
+    setLists(v)
+    try {
+      localStorage.setItem('rw.lists', JSON.stringify(v))
+    } catch {
+      // not remembered
+    }
+  }
+  return [lists, set] as const
+}
 
 // where focus goes when what had it leaves the wall (a sleeve the syncing filter drops, the chip when syncing ends):
 // the syncing chip while it's there, otherwise the first count
@@ -58,6 +79,11 @@ const SearchIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
     <circle cx="11" cy="11" r="6.5" />
     <path d="M16 16l4.5 4.5" />
+  </svg>
+)
+const ListIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="size-3.5 shrink-0">
+    <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
   </svg>
 )
 const ShareIcon = () => (
@@ -162,6 +188,8 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
   welcome?: React.ReactNode
 }) {
   const [filter, setFilter] = useWallFilter()
+  const [listPick, setListPick] = useListFilter()
+  const wallLists = allLists(records)
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const q = useDeferredValue(query)
@@ -187,7 +215,7 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
     size: 'sm',
     className: 'bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis gap-1.5 px-2.5! font-mono text-[0.8125rem] ring-1',
   })
-  const { n, on, list } = shownList(records, filter, searching ? q : '', only)
+  const { n, on, lists: listsOn, list } = shownList(records, filter, searching ? q : '', only, listPick)
   // what had focus, so focus that the filter takes off the wall lands on a chip rather than the page
   const focused = useRef<Element | null>(null)
   useEffect(() => {
@@ -248,7 +276,7 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                     aria-label="Share your wall"
                     className={ROUND}
                     // out of the wall's records: streaming counts only once its chip is picked (#214)
-                    onClick={() => onShare({ list, total: records.length - (on.includes('str') ? 0 : n.str || 0), filtered: on.length > 0 || syncOnly || seenOnly, searched: searching && !!q.trim() })}
+                    onClick={() => onShare({ list, total: records.length - (on.includes('str') || listsOn.length ? 0 : n.str || 0), filtered: on.length > 0 || listsOn.length > 0 || syncOnly || seenOnly, searched: searching && !!q.trim() })}
                   >
                     <ShareIcon />
                   </Button>
@@ -289,6 +317,27 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                         <span className={k === 'own' || k === 'str' ? '' : 'max-sm:sr-only'}>{FLABEL[k]}</span>
                       </Toggle>
                     </Tip>
+                  ))}
+                </ToggleGroup>
+              )}
+              {/* the lists (#215): each shows every record on it, whatever its status */}
+              {wallLists.length > 0 && (
+                <ToggleGroup
+                  multiple
+                  aria-label="Lists"
+                  value={listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x)}
+                  onValueChange={(v) => setListPick(v as string[])}
+                  className="flex-wrap gap-1.5"
+                >
+                  {wallLists.map((l) => (
+                    <Toggle key={l.name} value={l.name} data-slot="list-chip" className={sideChip}>
+                      <ListIcon />
+                      <b className="text-ink font-medium">{l.n}</b>
+                      <span>
+                        <span className="sr-only"> on </span>
+                        {l.name}
+                      </span>
+                    </Toggle>
                   ))}
                 </ToggleGroup>
               )}
@@ -373,10 +422,13 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
               ? q.trim() && searching
                 ? `Nothing syncing matches “${q}”${on.length ? ' with this filter' : ''}.`
                 : 'Nothing syncing with this filter.'
-              : !(searching && q.trim()) && !on.length
-              ? // everything is streaming, which stays off the wall until its chip is picked (#214)
-                'Only streaming records so far. Pick streaming to see them.'
-              : `Nothing on the wall matches “${q}”${on.length ? ' with this filter' : ''}.`}
+              : searching && q.trim()
+              ? `Nothing on the wall matches “${q}”${on.length || listsOn.length ? ' with this filter' : ''}.`
+              : listsOn.length
+              ? // a list picked with counts none of its records have (#215)
+                `Nothing on ${listsOn.length > 1 ? 'these lists' : 'this list'} with this filter.`
+              : // everything is streaming, which stays off the wall until its chip is picked (#214)
+                'Only streaming records so far. Pick streaming to see them.'}
           </span>
         </div>
       ) : (

@@ -358,6 +358,7 @@ export function RecordSheet({ id, onClose, onBack, onDiscogs }: { id: string | n
                     focusWhy={focusWhy}
                     onStatus={(to) => moveTo(to)}
                     onCancel={cancelOrder}
+                    onSaved={setSaved}
                     onRemove={removeIt}
                     autoFilled={Array.isArray(r.autoFilled) ? r.autoFilled : []}
                     focusCopy={focusCopy}

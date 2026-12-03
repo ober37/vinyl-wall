@@ -8,6 +8,7 @@ import { copyOrdered, wantCopies, type Copy } from './copies'
 import { firstAsCopy, moreOwned } from './owned'
 import { aboutPending } from './task'
 import { BACKGROUNDS, HANGS } from './site'
+import { listsOf, mergeLists } from './lists'
 import { mergeShops, shopsOf } from './shops'
 import type { Rec } from './record'
 
@@ -195,7 +196,7 @@ export const planSummary = (p: Plan) =>
 // prettier-ignore
 const IMPORT_FIELDS = ["title", "artist", "year", "label", "catalog", "pressing", "matrix", "runtime", "status", "why", "notes", "shop", "shopUrl", "acquired", "paid",
   "mediaGrade", "sleeveGrade", "priority", "budget", "copyName", "buyLinks", "releaseDate", "moreCopies", "ownedCopies", "orderDate", "orderStatus", "eta", "orderNum", "carrier", "tracking", "orderNotes", "discogsId",
-  "discogsMatch", "coverAsset", "coverOriginal", "coverBlocked", "researchLog", "sightings", "added", "autoFilled", "about", "aboutAt", "aboutV", "artistRef", "aboutBlocked"]
+  "discogsMatch", "coverAsset", "coverOriginal", "coverBlocked", "researchLog", "sightings", "added", "autoFilled", "about", "aboutAt", "aboutV", "artistRef", "aboutBlocked", "lists"]
 // what an artist may carry in: the lookup's own fields, with the right types
 const ARTIST_FIELDS: Record<string, string> = { name: 'string', wiki: 'string', wikidata: 'string', intro: 'string', summary: 'string', source: 'string', fetchedAt: 'number' }
 export function importableArtist(d: Data): Data {
@@ -213,6 +214,7 @@ export function importable(d: Data): Data {
   if (r.moreCopies !== undefined) r.moreCopies = wantCopies({ id: '', moreCopies: r.moreCopies } as Rec).slice(1)
   if (r.ownedCopies !== undefined) r.ownedCopies = moreOwned({ id: '', ownedCopies: r.ownedCopies })
   if (r.buyLinks !== undefined) r.buyLinks = wantCopies({ id: '', buyLinks: r.buyLinks } as Rec)[0].buyLinks
+  if (r.lists !== undefined) r.lists = listsOf({ id: '', lists: r.lists })
   if (r.releaseDate !== undefined) r.releaseDate = wantCopies({ id: '', releaseDate: r.releaseDate } as Rec)[0].releaseDate
   r.needsSync = 'check' // checked against this wall's Discogs account, if it has one (quietly: see syncing)
   return r
@@ -245,6 +247,7 @@ const STATUS_FIELDS: Record<string, string[]> = {
   own: ['acquired', 'paid', 'budget', 'shop', 'shopUrl', 'mediaGrade', 'sleeveGrade'],
   ordered: ['copyName', 'paid', 'shop', 'shopUrl', 'orderDate', 'orderStatus', 'eta', 'orderNum', 'carrier', 'tracking', 'orderNotes'],
   wish: ['copyName', 'budget', 'buyLinks', 'releaseDate'],
+  stream: [],
 }
 // the file's entries the wall's list doesn't have, after the wall's own; null when there are none
 function addMissing(wall: unknown, file: unknown, k: (x: Data) => string): Data[] | null {
@@ -278,6 +281,8 @@ export function fillPatch(w: Data, raw: Data): Data {
     for (const k of ['about', 'aboutAt', 'aboutV', 'artistRef']) if (!empty(f[k])) p[k] = f[k]
   const notes = addMissing(w.notes, f.notes, noteKey)
   if (notes) p.notes = notes
+  const lists = mergeLists(w as Rec, f.lists)
+  if (lists) p.lists = lists
   const log = addMissing(w.researchLog, f.researchLog, entryKey)
   if (log) p.researchLog = log
   const seen = addMissing(w.sightings, f.sightings, entryKey)

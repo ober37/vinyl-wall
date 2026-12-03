@@ -14,6 +14,7 @@ import { orderState } from '../model/orders'
 import { copyRec, emptyOwned, gradeShort, moreOwned, ownedTitle, type OwnCopy } from '../model/owned'
 import { Confirm } from './Confirm'
 import { CopiesEdit } from './CopiesEdit'
+import { ListsEdit } from './ListsEdit'
 import { DiscogsFields, Runout } from './DiscogsEdit'
 import { Segmented } from './Segmented'
 import { ShopInput } from './ShopInput'
@@ -45,6 +46,8 @@ type Props = {
   onConnect?: () => void
   // Cancelled, still want it, on an order (0 the record's own, else a copy's index in wantCopies), saved at once (#139)
   onCancel?: (ci: number) => void
+  // a list joined or left, saved at once (#215)
+  onSaved?: (msg: string) => void
 }
 
 
@@ -411,7 +414,7 @@ function OrderFields(p: { form: Form; set: Props['set'] }) {
   )
 }
 
-export function EditForm({ form, kind, set, change, title, focusWhy, onStatus, onRemove, isNew, autoFilled, focusCopy, r, connected, onConnect, onCancel }: Props) {
+export function EditForm({ form, kind, set, change, title, focusWhy, onStatus, onRemove, isNew, autoFilled, focusCopy, r, connected, onConnect, onCancel, onSaved }: Props) {
   const p = { form, set, auto: autoFilled }
   const own = kind === 'own'
   // a streaming record has no copy to edit: what it had waits for it to graduate (#214)
@@ -517,6 +520,8 @@ export function EditForm({ form, kind, set, change, title, focusWhy, onStatus, o
           onCancel={onCancel}
         />
       )}
+
+      {!isNew && r && onSaved && <ListsEdit r={r} onSaved={onSaved} />}
 
       {!isNew && (
         <>

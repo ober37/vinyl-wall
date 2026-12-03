@@ -1,6 +1,7 @@
 // The wall's filter (the counts under the title) and search, as in app/vinyl-wall.html
 import { kindOf, wallOrder, type Rec } from './record'
 import { moreOwned } from './owned'
+import { onList } from './lists'
 
 export const FKEYS = ['own', 'ord', 'p1', 'p2', 'p3', 'str'] as const
 export type FKey = (typeof FKEYS)[number]
@@ -35,14 +36,20 @@ export function countByKey(list: Rec[]) {
 // the counts, the badges actually filtering (chosen ones some record has), and the records shown in wall order.
 // Nothing chosen, or only badges no record has, shows them all but streaming, which shows only when its badge is chosen
 // or a search looks for it, as search finds any record no badge hides (#214). `only` (the syncing chip) narrows within the badges.
-export function shownList(records: Rec[], filter: FKey[], query: string, only?: (r: Rec) => boolean) {
+// `lists` (#215): picked lists narrow to records on any of them, every status in its own look, streaming too
+export function shownList(records: Rec[], filter: FKey[], query: string, only?: (r: Rec) => boolean, lists: string[] = []) {
   const all = wallOrder(records)
   const n = countByKey(all)
   const on = FKEYS.filter((k) => filter.includes(k) && n[k])
   const w = words(query)
+  const L = lists.filter((x) => all.some((r) => onList(r, x)))
+  const listed = (r: Rec) => !L.length || L.some((x) => onList(r, x))
   return {
     n,
     on,
-    list: all.filter((r) => (on.length ? on.includes(fkey(r)) : w.length > 0 || fkey(r) !== 'str') && (!only || only(r)) && (!w.length || matches(r, w))),
+    lists: L,
+    list: all.filter(
+      (r) => (on.length ? on.includes(fkey(r)) : L.length > 0 || w.length > 0 || fkey(r) !== 'str') && listed(r) && (!only || only(r)) && (!w.length || matches(r, w)),
+    ),
   }
 }
