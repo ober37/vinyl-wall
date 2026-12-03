@@ -11,6 +11,7 @@ const PLACEHOLDER = {
   own: 'Add a note about this record…',
   ordered: 'Shipping update, a note from the seller…',
   wish: 'A store you checked, a price you saw…',
+  stream: 'A track that stuck, where you heard it…',
 }
 const gone = (): never => {
   throw new Error('This note changed elsewhere. Try again.')

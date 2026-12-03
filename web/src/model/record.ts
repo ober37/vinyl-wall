@@ -44,19 +44,23 @@ export type Rec = {
   [k: string]: unknown
 }
 
-export type Kind = 'own' | 'ordered' | 'wish'
+// stream: an album you stream, with no vinyl; off the wall unless its filter is picked, and never synced to Discogs (#214)
+export type Kind = 'own' | 'ordered' | 'wish' | 'stream'
 // a missing or unknown status means owned, as in production
-export const kindOf = (r: Rec): Kind => (r.status === 'wish' ? 'wish' : r.status === 'ordered' ? 'ordered' : 'own')
-export const KIND_LABEL: Record<Kind, string> = { own: 'Owned', ordered: 'Ordered', wish: 'Wanted' }
+export const kindOf = (r: Rec): Kind =>
+  r.status === 'wish' ? 'wish' : r.status === 'ordered' ? 'ordered' : r.status === 'stream' ? 'stream' : 'own'
+export const KIND_LABEL: Record<Kind, string> = { own: 'Owned', ordered: 'Ordered', wish: 'Wanted', stream: 'Streaming' }
 
-// the wall's order: owned by when added, then on order by expected arrival, then the hunt by priority
+// the wall's order: owned by when added, then on order by expected arrival, then the hunt by priority, then streaming by
+// when added
 export function wallOrder(records: Rec[]): Rec[] {
   const ord = records.filter((r) => kindOf(r) === 'ordered').sort((a, b) => (a.eta || '9999').localeCompare(b.eta || '9999'))
   const own = records.filter((r) => kindOf(r) === 'own').sort((a, b) => (a.added || 0) - (b.added || 0))
   const wish = records
     .filter((r) => kindOf(r) === 'wish')
     .sort((a, b) => (a.priority || 2) - (b.priority || 2) || (a.added || 0) - (b.added || 0))
-  return [...own, ...ord, ...wish]
+  const stream = records.filter((r) => kindOf(r) === 'stream').sort((a, b) => (a.added || 0) - (b.added || 0))
+  return [...own, ...ord, ...wish, ...stream]
 }
 
 export const coverUrl = (r: Rec) => (r.coverAsset ? '/_blob/' + r.coverAsset : '')

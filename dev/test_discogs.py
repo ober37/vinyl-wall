@@ -456,6 +456,20 @@ S.main()
 sw = json.load(open(os.path.join(tmp, "sync.json")))
 check("sync: every write to an existing doc is pinned", pinned(sw), sw)
 check("sync: within it, every record syncs and nothing is left", len(sw) == 5 and sw[-1]["data"]["syncLeft"] == 0, sw)
+# --- a streaming record never syncs, not even with --all, but a removed one still comes off Discogs (#214)
+w214 = os.path.join(tmp, "w214")
+os.makedirs(w214)
+for i, d in {"st": {"status": "stream", "needsSync": True}, "st2": {"status": "stream", "discogsSync": {"rid": 5, "instanceId": 9}},
+             "gone": {"status": "stream", "deleted": True, "discogsSync": {"rid": 6}}}.items():
+    with open(os.path.join(w214, f"{i}.json"), "w") as fh:
+        json.dump({"id": i, "version": 1, "data": {"title": i, "artist": "A", **d}}, fh)
+synced = []
+S.sync_one = lambda d, wants, sync: synced.append(d["title"]) or {"discogsSync": {"state": "synced"}}
+for extra in ([], ["--all"]):
+    synced.clear()
+    sys.argv = ["x", w214, os.path.join(tmp, "s214.json"), *extra]
+    S.main()
+    check(f"sync: streaming records never sync {extra}, a removed one does", synced == ["gone"], synced)
 # --- a stored id can't reach another Discogs path (#188): the real call() refuses anything but words and numbers after
 # the username, before any request
 import importlib, urllib.request

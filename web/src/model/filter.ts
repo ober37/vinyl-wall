@@ -2,13 +2,13 @@
 import { kindOf, wallOrder, type Rec } from './record'
 import { moreOwned } from './owned'
 
-export const FKEYS = ['own', 'ord', 'p1', 'p2', 'p3'] as const
+export const FKEYS = ['own', 'ord', 'p1', 'p2', 'p3', 'str'] as const
 export type FKey = (typeof FKEYS)[number]
-export const FLABEL: Record<FKey, string> = { own: 'owned', ord: 'on the way', p1: 'top want', p2: 'want', p3: 'someday' }
+export const FLABEL: Record<FKey, string> = { own: 'owned', ord: 'on the way', p1: 'top want', p2: 'want', p3: 'someday', str: 'streaming' }
 
 export function fkey(r: Rec): FKey {
   const k = kindOf(r)
-  return k === 'ordered' ? 'ord' : k === 'wish' ? (r.priority == 1 ? 'p1' : r.priority == 3 ? 'p3' : 'p2') : 'own'
+  return k === 'ordered' ? 'ord' : k === 'wish' ? (r.priority == 1 ? 'p1' : r.priority == 3 ? 'p3' : 'p2') : k === 'stream' ? 'str' : 'own'
 }
 
 // capitals and accents don't matter
@@ -33,7 +33,8 @@ export function countByKey(list: Rec[]) {
 }
 
 // the counts, the badges actually filtering (chosen ones some record has), and the records shown in wall order.
-// Nothing chosen, or only badges no record has, shows them all. `only` (the syncing chip) narrows within the badges.
+// Nothing chosen, or only badges no record has, shows them all but streaming, which shows only when its badge is chosen
+// or a search looks for it, as search finds any record no badge hides (#214). `only` (the syncing chip) narrows within the badges.
 export function shownList(records: Rec[], filter: FKey[], query: string, only?: (r: Rec) => boolean) {
   const all = wallOrder(records)
   const n = countByKey(all)
@@ -42,6 +43,6 @@ export function shownList(records: Rec[], filter: FKey[], query: string, only?: 
   return {
     n,
     on,
-    list: all.filter((r) => (!on.length || on.includes(fkey(r))) && (!only || only(r)) && (!w.length || matches(r, w))),
+    list: all.filter((r) => (on.length ? on.includes(fkey(r)) : w.length > 0 || fkey(r) !== 'str') && (!only || only(r)) && (!w.length || matches(r, w))),
   }
 }

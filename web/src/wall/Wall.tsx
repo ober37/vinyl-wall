@@ -9,7 +9,7 @@ import { FKEYS, FLABEL, shownList, type FKey } from '../model/filter'
 import type { Shown } from '../model/share'
 import { hangTag } from '../model/copyOrders'
 import { RECENT_DAYS, recentSighting } from '../model/sightings'
-import { coverUrl, hueOf, type Rec, type Tag } from '../model/record'
+import { coverUrl, hueOf, kindOf, type Rec, type Tag } from '../model/record'
 import type { Background } from '../model/site'
 import { Face } from './Face'
 
@@ -78,7 +78,7 @@ export const bgStyle = (bg: Background) =>
   bg.kind === 'photo' ? ({ '--photo': `url("${bg.url}")`, '--dim': bg.dim + '%', '--dim-light': bg.light + '%', '--photo-pos': bg.pos } as CSSProperties) : undefined
 
 // One sleeve. Takes only plain values, so a snapshot that didn't change this record leaves it (and its cover) alone.
-const Sleeve = memo(function Sleeve({ id, title, artist, meta, cover, hue, tagText, tagTone, looking, example, onOpen }: {
+const Sleeve = memo(function Sleeve({ id, title, artist, meta, cover, hue, tagText, tagTone, looking, example, stream, onOpen }: {
   id: string
   title: string
   artist: string
@@ -91,6 +91,8 @@ const Sleeve = memo(function Sleeve({ id, title, artist, meta, cover, hue, tagTe
   looking: boolean
   // one of the records a new wall starts with
   example: boolean
+  // an album you stream: its cover with no record behind it (#214)
+  stream: boolean
   onOpen: (id: string) => void
 }) {
   const tag = tagText ? { text: tagText, tone: tagTone } : null
@@ -103,11 +105,11 @@ const Sleeve = memo(function Sleeve({ id, title, artist, meta, cover, hue, tagTe
           data-testid="sleeve"
           data-id={id}
           onClick={() => onOpen(id)}
-          aria-label={`Open ${title} by ${artist}${tag ? ', ' + tag.text.replace(/ · /g, ', ') : ''}${looking ? ', syncing' : ''}`}
+          aria-label={`Open ${title} by ${artist}${stream ? ', streaming' : ''}${tag ? ', ' + tag.text.replace(/ · /g, ', ') : ''}${looking ? ', syncing' : ''}`}
           className="group block w-full cursor-pointer text-start outline-offset-4 focus-visible:outline-2 focus-visible:outline-(--focus-ring)"
         >
           <div className="sleeve-box transition-transform group-active:scale-[0.975]">
-            <div className="disc" style={{ '--disc-label': `hsl(${hue} 60% 45%)` } as CSSProperties} />
+            {!stream && <div className="disc" style={{ '--disc-label': `hsl(${hue} 60% 45%)` } as CSSProperties} />}
             <Face title={title} artist={artist} hue={hue} cover={cover} className="sleeve-face" />
             {looking && (
               // a brass dot in the corner nothing else uses, ringed so it shows on any cover
@@ -245,7 +247,8 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                     variant="outline"
                     aria-label="Share your wall"
                     className={ROUND}
-                    onClick={() => onShare({ list, total: records.length, filtered: on.length > 0 || syncOnly || seenOnly, searched: searching && !!q.trim() })}
+                    // out of the wall's records: streaming counts only once its chip is picked (#214)
+                    onClick={() => onShare({ list, total: records.length - (on.includes('str') ? 0 : n.str || 0), filtered: on.length > 0 || syncOnly || seenOnly, searched: searching && !!q.trim() })}
                   >
                     <ShareIcon />
                   </Button>
@@ -270,7 +273,7 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                   className="flex-wrap gap-1.5"
                 >
                   {FKEYS.filter((k) => n[k]).map((k) => (
-                    <Tip key={k} label={k === 'own' ? '' : `${n[k]} ${FLABEL[k]}`} narrow>
+                    <Tip key={k} label={k === 'own' || k === 'str' ? '' : `${n[k]} ${FLABEL[k]}`} narrow>
                       <Toggle
                         value={k}
                         className={buttonVariants({
@@ -282,7 +285,8 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                       >
                         {CHIP_TONE[k] && <i aria-hidden="true" className={`ring-border size-2.5 rounded-(--radius-4xs) ring-1 ${CHIP_TONE[k]}`} />}
                         <b className="text-ink font-medium">{n[k]}</b>{' '}
-                        <span className={k === 'own' ? '' : 'max-sm:sr-only'}>{FLABEL[k]}</span>
+                        {/* owned and streaming have no swatch, so their names stay on phones */}
+                        <span className={k === 'own' || k === 'str' ? '' : 'max-sm:sr-only'}>{FLABEL[k]}</span>
                       </Toggle>
                     </Tip>
                   ))}
@@ -369,6 +373,9 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
               ? q.trim() && searching
                 ? `Nothing syncing matches “${q}”${on.length ? ' with this filter' : ''}.`
                 : 'Nothing syncing with this filter.'
+              : !(searching && q.trim()) && !on.length
+              ? // everything is streaming, which stays off the wall until its chip is picked (#214)
+                'Only streaming records so far. Pick streaming to see them.'
               : `Nothing on the wall matches “${q}”${on.length ? ' with this filter' : ''}.`}
           </span>
         </div>
@@ -387,6 +394,7 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
               tagTone={hangTag(r)?.tone ?? 'paper'}
               looking={busy(r)}
               example={!!r.example}
+              stream={kindOf(r) === 'stream'}
               onOpen={onOpen}
             />
           ))}

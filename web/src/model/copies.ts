@@ -141,7 +141,10 @@ export function firstCopyChosen(r: Rec): boolean {
 // order
 export function stillCopies(r: Rec): [Copy, number][] {
   const C = wantCopies(r)
-  const L: [Copy, number][] = kindOf(r) === 'wish' ? C.map((c, i) => [c, i]) : C.slice(1).map((c, i) => [c, i + 1])
+  const k = kindOf(r)
+  // a streaming record hunts nothing: its copies wait for it to graduate (#214)
+  if (k === 'stream') return []
+  const L: [Copy, number][] = k === 'wish' ? C.map((c, i) => [c, i]) : C.slice(1).map((c, i) => [c, i + 1])
   return L.filter(([c, i]) => (i ? copyHas(c) && !copyOrdered(c) : firstCopyChosen(r)))
 }
 export const copiesLegend = (r: Rec) =>

@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { withSync } from '../model/edit'
 import type { Gear, Setup } from '../model/gear'
-import type { Rec } from '../model/record'
+import { kindOf, type Rec } from '../model/record'
 import { siteOf, type Site } from '../model/site'
 import { aboutPending, pendingParts, pendingWork, runActive, runEnds, syncing, type Settings } from '../model/task'
 
@@ -370,7 +370,9 @@ export function RuntimeProvider({ claude, children }: { claude: Window['claude']
           await ref.update(data)
           // the task's start message reads the records now, before the snapshot brings this write back
           live.current.records = live.current.records.map((r) => (r.id === id ? { ...r, ...data } : r))
-          if (data.needsSync) syncSoon()
+          // a streaming record never syncs (#214), so an edit to one doesn't start the task
+          const now = live.current.records.find((r) => r.id === id)
+          if (data.needsSync && !(now && kindOf(now) === 'stream')) syncSoon()
         }
         setError('')
         return !!patch
