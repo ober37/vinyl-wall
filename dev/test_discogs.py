@@ -456,4 +456,25 @@ S.main()
 sw = json.load(open(os.path.join(tmp, "sync.json")))
 check("sync: every write to an existing doc is pinned", pinned(sw), sw)
 check("sync: within it, every record syncs and nothing is left", len(sw) == 5 and sw[-1]["data"]["syncLeft"] == 0, sw)
+# --- a stored id can't reach another Discogs path (#188): the real call() refuses anything but words and numbers after
+# the username, before any request
+import importlib, urllib.request
+S = importlib.reload(S)
+real_urlopen = urllib.request.urlopen
+def no_network(*a, **k):
+    raise AssertionError("a refused path reached the network")
+urllib.request.urlopen = no_network
+for good in ("/users/u/wants/123", "/users/u/collection/folders/1/releases/123/instances/456/fields", "/masters/9/versions",
+             "/database/search", "/users/u/collection/releases/123"):
+    check(f"sync path: allows {good}", bool(S.SAFE_PATH.fullmatch(good)))
+for bad in ("/users/u/wants/1/../../oauth/identity", "/users/u/wants/1?x=y", "/users/u/wants/12%2F34", "/users/u/wants/",
+            "/users/other/wants/1", "/users/u/wants/1 2", "/users/u/wants/None"):
+    try:
+        S.call("DELETE", bad)
+        check(f"sync path: refuses {bad}", False)
+    except RuntimeError as e:
+        check(f"sync path: refuses {bad}", "refused" in str(e), e)
+    except AssertionError as e:
+        check(f"sync path: refuses {bad}", False, e)
+urllib.request.urlopen = real_urlopen
 sys.exit(1 if fails else 0)

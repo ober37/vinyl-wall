@@ -25,7 +25,7 @@ Mapping:
   deleted: true   -> removed from Discogs (only items the wall created / wantlist), doc deleted
 Never deletes collection items the wall did not create.
 """
-import json, os, sys, time, urllib.request, urllib.parse, urllib.error, glob, datetime
+import json, os, re, sys, time, urllib.request, urllib.parse, urllib.error, glob, datetime
 
 TOKEN = os.environ["DISCOGS_TOKEN"]
 USER = urllib.parse.quote(os.environ["DISCOGS_USER"], safe="")
@@ -37,7 +37,14 @@ _last = [0.0]
 BUDGET = 600
 
 
+# every Discogs path this script calls: words and numbers only after the username, so an id stored on a record (a release,
+# instance or master id) can't reach any other path (#188)
+SAFE_PATH = re.compile(r"(?:/users/" + re.escape(USER) + r"|/masters|/database|/releases)(?:/(?:[a-z_]+|\d+))+")
+
+
 def call(method, path, params=None, body=None, ok404=False):
+    if not SAFE_PATH.fullmatch(path):
+        raise RuntimeError(f"{method} {path!r} refused: not a Discogs path this sync uses")
     wait = 1.1 - (time.time() - _last[0])
     if wait > 0:
         time.sleep(wait)
