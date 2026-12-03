@@ -47,5 +47,6 @@ The page can't reach outside websites. Anything that needs the network (covers, 
 2. Bump `VERSION`, then run `python3 dev/build_web.py`: the page takes its version from `VERSION`, and the build checks they match.
 3. Update the version in the README and SETUP.md links (`v<version>`) and SETUP.md's Release line. `dev/test_release.py` checks these, and the release won't go out if they disagree.
 4. If `skills/vinyl-wall/SKILL.md` changed since the last release, bump its "Skill version" line.
+5. If the release changes what the wall stores, add a sample wall in its shape to `web/src/walls/` (`dev/wall_sample.mjs` makes one from `dev/mock.js`): `walls.test.tsx` checks every release's data still loads in the page.
 
 Merging that to `main` tags and publishes the release automatically (`.github/workflows/release.yml`, which refuses to release if the page's version and `VERSION` differ). Walls with in-app updates then show "An update is available" in Settings, with the sentence to send Claude, who runs SETUP.md's update steps. (Background runs aren't allowed to replace a published page or stage code for the page to install over itself, so installing always goes through Claude in chat.)

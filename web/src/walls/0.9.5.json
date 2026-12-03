@@ -1,0 +1,569 @@
+{
+ "release": "0.9.5",
+ "savedMs": 1796126400000,
+ "note": "dev/mock.js at v0.9.5, as its background task leaves it after a run",
+ "expect": {
+  "title": "My Vinyl Wall",
+  "shops": [
+   "revolver",
+   "amazon",
+   "rarevinyl",
+   "discogs",
+   "ebay"
+  ],
+  "wantCopies": {
+   "r4": 2
+  },
+  "plays": {
+   "r1": 3,
+   "r2": 17,
+   "r3": 1
+  }
+ },
+ "settings": {
+  "site": {
+   "title": "My Vinyl Wall",
+   "url": "https://claude.ai/artifact/preview",
+   "bg": {
+    "kind": "preset",
+    "preset": "listening"
+   },
+   "discogs": {},
+   "taskId": "trig_sample",
+   "dataVersion": 2,
+   "update": {
+    "latest": "0.9.5",
+    "checkedMs": 1796126400000
+   }
+  }
+ },
+ "setups": {
+  "den": {
+   "name": "Den",
+   "note": "",
+   "added": 1
+  },
+  "living": {
+   "name": "Living room",
+   "note": "Main hi-fi",
+   "added": 2
+  }
+ },
+ "gear": {
+  "t1": {
+   "type": "turntable",
+   "name": "Audio-Technica AT-LP120X",
+   "setup": "den",
+   "status": "active",
+   "tracks": true,
+   "startHours": 0,
+   "minutes": 2280,
+   "added": 1
+  },
+  "c1": {
+   "type": "cartridge",
+   "name": "Audio-Technica AT-VM95E",
+   "setup": "den",
+   "status": "active",
+   "tracks": true,
+   "startHours": 0,
+   "minutes": 2280,
+   "added": 2
+  },
+  "s1": {
+   "type": "stylus",
+   "name": "Audio-Technica ATN-VM95E",
+   "setup": "den",
+   "status": "active",
+   "tracks": true,
+   "ratedLow": 300,
+   "ratedHigh": 500,
+   "startHours": 0,
+   "minutes": 2280,
+   "added": 3
+  },
+  "t2": {
+   "type": "turntable",
+   "name": "Technics SL-1500C",
+   "setup": "living",
+   "status": "active",
+   "tracks": true,
+   "startHours": 0,
+   "minutes": 24600,
+   "added": 4
+  },
+  "c2": {
+   "type": "cartridge",
+   "name": "Ortofon 2M Red",
+   "setup": "living",
+   "status": "active",
+   "tracks": true,
+   "startHours": 0,
+   "minutes": 15720,
+   "added": 5
+  },
+  "s2": {
+   "type": "stylus",
+   "name": "Ortofon 2M Red stylus",
+   "setup": "living",
+   "status": "active",
+   "tracks": true,
+   "ratedLow": 300,
+   "ratedHigh": 500,
+   "startHours": 0,
+   "minutes": 15720,
+   "added": 6
+  },
+  "p1": {
+   "type": "speakers",
+   "name": "Bookshelf speakers",
+   "setup": "*",
+   "status": "active",
+   "tracks": false,
+   "installed": "2025-03-01",
+   "added": 7
+  }
+ },
+ "artists": {
+  "mb-miles": {
+   "name": "Miles Davis",
+   "source": "claude",
+   "wiki": "https://en.wikipedia.org/wiki/Miles_Davis",
+   "fetchedAt": 1,
+   "summary": "Miles Davis (1926–1991) was an American jazz trumpeter, bandleader and composer, and one of the most influential figures in jazz.\n\nAcross five decades he was at the front of bebop, cool jazz, hard bop, modal jazz and jazz fusion, and his bands launched the careers of many of the music's great players.",
+   "links": [
+    {
+     "kind": "website",
+     "url": "https://www.milesdavis.com/"
+    },
+    {
+     "kind": "instagram",
+     "url": "https://www.instagram.com/milesdavis/"
+    },
+    {
+     "kind": "youtube",
+     "url": "https://www.youtube.com/@MilesDavis"
+    },
+    {
+     "kind": "spotify",
+     "url": "https://open.spotify.com/artist/0kbYTNQb4Pb1rPbbaF0pT4"
+    },
+    {
+     "kind": "facebook",
+     "url": "https://www.facebook.com/MilesDavis"
+    },
+    {
+     "kind": "x",
+     "url": "https://x.com/milesdavis"
+    },
+    {
+     "kind": "website",
+     "url": "javascript:alert(1)"
+    }
+   ]
+  },
+  "mb-beatles": {
+   "name": "The Beatles",
+   "source": "claude",
+   "wiki": "https://en.wikipedia.org/wiki/The_Beatles",
+   "fetchedAt": 1,
+   "summary": "The Beatles were an English rock band formed in Liverpool in 1960: John Lennon, Paul McCartney, George Harrison and Ringo Starr. They are the best-selling music act of all time.\n\nWorking with producer George Martin, they moved from Merseybeat hits to studio-built albums such as Revolver and Sgt. Pepper's Lonely Hearts Club Band, which helped turn the album into an art form. They split in 1970, and each member went on to a solo career.",
+   "links": [
+    {
+     "kind": "website",
+     "url": "https://www.thebeatles.com/"
+    },
+    {
+     "kind": "instagram",
+     "url": "https://www.instagram.com/thebeatles/"
+    },
+    {
+     "kind": "youtube",
+     "url": "https://www.youtube.com/@TheBeatles"
+    }
+   ]
+  }
+ },
+ "records": {
+  "r1": {
+   "title": "Kind of Blue",
+   "artist": "Miles Davis",
+   "year": "1959",
+   "label": "Columbia",
+   "status": "own",
+   "runtime": 46,
+   "why": "The record that taught me to sit still and listen.",
+   "pressing": "2015 Analogue Productions 45rpm 2LP (Discogs r7140383)",
+   "discogsId": 7140383,
+   "catalog": "AAPJ 8163-45",
+   "matrix": "Side A: AAPJ 8163-45 A · Side B: AAPJ 8163-45 B · Side C: AAPJ 8163-45 C · Side D: AAPJ 8163-45 D (all etched, QRP)",
+   "mediaGrade": "NM",
+   "sleeveGrade": "VG+",
+   "shop": "A local record shop",
+   "paid": "48",
+   "acquired": "2024-03-02",
+   "artistRef": "mb-miles",
+   "aboutAt": 1,
+   "about": {
+    "wiki": "https://en.wikipedia.org/wiki/Kind_of_Blue",
+    "source": "claude",
+    "summary": "Kind of Blue is Miles Davis's 1959 album with a sextet of John Coltrane, Cannonball Adderley, Bill Evans, Wynton Kelly, Paul Chambers and Jimmy Cobb.\n\nRecorded in two sessions at Columbia's 30th Street Studio with little rehearsal, it builds its pieces on modes rather than fast-moving chord changes, which gives the soloists room to stretch out. Bill Evans's spare, impressionistic voicings shaped its calm sound. It became the best-selling jazz album of all time and one of the most influential records in any genre, and it is often called the place to start with jazz.",
+    "released": "1959-08-17",
+    "label": "Columbia",
+    "producers": [
+     "Teo Macero",
+     "Irving Townsend"
+    ],
+    "recorded": "Columbia 30th Street Studio, New York · March 2 and April 22, 1959",
+    "genres": [
+     "Modal jazz",
+     "Cool jazz"
+    ],
+    "tracks": [
+     {
+      "pos": "A",
+      "title": "So What",
+      "dur": "9:22"
+     },
+     {
+      "pos": "B1",
+      "title": "Freddie Freeloader",
+      "dur": "9:46"
+     },
+     {
+      "pos": "B2",
+      "title": "Blue in Green",
+      "dur": "5:37"
+     },
+     {
+      "pos": "C",
+      "title": "All Blues",
+      "dur": "11:33"
+     },
+     {
+      "pos": "D",
+      "title": "Flamenco Sketches",
+      "dur": "9:26"
+     }
+    ],
+    "tracksSource": "discogs",
+    "tracksUrl": "https://www.discogs.com/release/7140383"
+   },
+   "notes": [
+    {
+     "d": "2025-10-27",
+     "t": "Played the whole album on Den (~46 min)"
+    },
+    {
+     "d": "2026-10-22",
+     "t": "Cleaned it before a spin."
+    },
+    {
+     "d": "2026-10-22",
+     "t": "Played the whole album at a friend's place."
+    },
+    {
+     "d": "2026-12-01",
+     "t": "Played one side on Den (~23 min)",
+     "side": "B",
+     "j": "Blue in Green floated tonight. Evans's intro is so quiet you lean in."
+    },
+    {
+     "d": "2026-12-01",
+     "t": "Played the whole album on Living room (~46 min). Side B hit different tonight."
+    }
+   ],
+   "added": 1,
+   "coverAsset": "coverr1",
+   "aboutV": 3
+  },
+  "r2": {
+   "title": "Rumours",
+   "artist": "Fleetwood Mac",
+   "year": "1977",
+   "label": "Warner Bros.",
+   "status": "own",
+   "runtime": 39,
+   "aboutAt": 1,
+   "notes": [
+    {
+     "d": "2026-04-13",
+     "t": "Played the whole album on Living room (~39 min)"
+    },
+    {
+     "d": "2026-04-25",
+     "t": "Played the whole album on Living room (~39 min)"
+    },
+    {
+     "d": "2026-05-07",
+     "t": "Played the whole album on Living room (~39 min)"
+    },
+    {
+     "d": "2026-05-19",
+     "t": "Played the whole album on Living room (~39 min)"
+    },
+    {
+     "d": "2026-05-31",
+     "t": "Played the whole album on Living room (~39 min)"
+    },
+    {
+     "d": "2026-06-12",
+     "t": "Played the whole album on Living room (~39 min)"
+    },
+    {
+     "d": "2026-06-24",
+     "t": "Played the whole album on Living room (~39 min)"
+    },
+    {
+     "d": "2026-07-06",
+     "t": "Played the whole album on Living room (~39 min)"
+    },
+    {
+     "d": "2026-07-18",
+     "t": "Played the whole album on Living room (~39 min)"
+    },
+    {
+     "d": "2026-07-30",
+     "t": "Played the whole album on Living room (~39 min)"
+    },
+    {
+     "d": "2026-08-11",
+     "t": "Played the whole album on Living room (~39 min)"
+    },
+    {
+     "d": "2026-08-23",
+     "t": "Played the whole album on Living room (~39 min)"
+    },
+    {
+     "d": "2026-09-04",
+     "t": "Played the whole album on Living room (~39 min)"
+    },
+    {
+     "d": "2026-09-16",
+     "t": "Played the whole album on Living room (~39 min)"
+    },
+    {
+     "d": "2026-09-28",
+     "t": "Played the whole album on Living room (~39 min)"
+    },
+    {
+     "d": "2026-10-10",
+     "t": "Played the whole album on Living room (~39 min)"
+    },
+    {
+     "d": "2026-10-22",
+     "t": "Played the whole album on Living room (~39 min)"
+    }
+   ],
+   "added": 2,
+   "coverAsset": "coverr2",
+   "aboutV": 3
+  },
+  "r3": {
+   "title": "Blue Train",
+   "artist": "John Coltrane",
+   "year": "1957",
+   "label": "Blue Note",
+   "status": "own",
+   "runtime": 42,
+   "notes": [
+    {
+     "d": "2025-11-26",
+     "t": "Played the whole album on Den (~42 min)"
+    }
+   ],
+   "added": 3,
+   "coverAsset": "coverr3",
+   "aboutAt": 1796126400000,
+   "aboutV": 3
+  },
+  "r5": {
+   "title": "Aja",
+   "artist": "Steely Dan",
+   "year": "1977",
+   "status": "ordered",
+   "orderStatus": "shipped",
+   "eta": "2026-10-24",
+   "notes": [],
+   "added": 5,
+   "coverAsset": "coverr5",
+   "aboutAt": 1796126400000,
+   "aboutV": 3
+  },
+  "r4": {
+   "title": "Abbey Road",
+   "artist": "The Beatles",
+   "year": "1969",
+   "status": "wish",
+   "priority": 1,
+   "copyName": "UK first",
+   "pressing": "UK first pressing",
+   "budget": "150",
+   "label": "Apple",
+   "catalog": "PCS 7088",
+   "moreCopies": [
+    {
+     "name": "Half-speed reissue",
+     "pressing": "2019 50th Anniversary half-speed",
+     "label": "Apple",
+     "catalog": "",
+     "budget": "40"
+    }
+   ],
+   "notes": [],
+   "added": 4,
+   "artistRef": "mb-beatles",
+   "aboutAt": 1,
+   "about": {
+    "wiki": "https://en.wikipedia.org/wiki/Abbey_Road",
+    "source": "claude",
+    "summary": "Abbey Road is the Beatles' eleventh studio album, released in September 1969 and the last they recorded together, though Let It Be came out later.\n\nProduced by George Martin, it pairs standouts like Come Together and George Harrison's Something and Here Comes the Sun with the long medley that closes side two. Its polished sound made early use of the Moog synthesizer, and the cover photo of the band on the zebra crossing outside the studio became one of the most imitated images in popular music.",
+    "released": "1969-09-26",
+    "label": "Apple",
+    "producers": [
+     "George Martin"
+    ],
+    "recorded": "EMI Studios, Olympic and Trident, London · February–August 1969",
+    "genres": [
+     "Rock"
+    ],
+    "tracks": [
+     {
+      "pos": "A1",
+      "title": "Come Together",
+      "dur": "4:20"
+     },
+     {
+      "pos": "A2",
+      "title": "Something",
+      "dur": "3:03"
+     },
+     {
+      "pos": "A3",
+      "title": "Maxwell's Silver Hammer",
+      "dur": "3:27"
+     },
+     {
+      "pos": "A4",
+      "title": "Oh! Darling",
+      "dur": "3:26"
+     },
+     {
+      "pos": "A5",
+      "title": "Octopus's Garden",
+      "dur": "2:51"
+     },
+     {
+      "pos": "A6",
+      "title": "I Want You (She's So Heavy)",
+      "dur": "7:47"
+     },
+     {
+      "pos": "B1",
+      "title": "Here Comes the Sun",
+      "dur": "3:05"
+     },
+     {
+      "pos": "B2",
+      "title": "Because",
+      "dur": "2:45"
+     },
+     {
+      "pos": "B3",
+      "title": "You Never Give Me Your Money",
+      "dur": "4:02"
+     },
+     {
+      "pos": "B4",
+      "title": "Sun King",
+      "dur": "2:26"
+     },
+     {
+      "pos": "B5",
+      "title": "Mean Mr. Mustard",
+      "dur": "1:06"
+     },
+     {
+      "pos": "B6",
+      "title": "Polythene Pam",
+      "dur": "1:12"
+     },
+     {
+      "pos": "B7",
+      "title": "She Came In Through the Bathroom Window",
+      "dur": "1:57"
+     },
+     {
+      "pos": "B8",
+      "title": "Golden Slumbers",
+      "dur": "1:31"
+     },
+     {
+      "pos": "B9",
+      "title": "Carry That Weight",
+      "dur": "1:36"
+     },
+     {
+      "pos": "B10",
+      "title": "The End",
+      "dur": "2:05"
+     },
+     {
+      "pos": "B11",
+      "title": "Her Majesty",
+      "dur": "0:23"
+     }
+    ],
+    "tracksSource": "musicbrainz",
+    "tracksUrl": "https://musicbrainz.org/release-group/9162580e-5df4-32de-80cc-f45a8d8a9b1d"
+   },
+   "researchLog": [
+    {
+     "id": "ab2",
+     "at": "2026-11-28",
+     "question": "Which pressing should I hunt?",
+     "sources": [
+      {
+       "title": "Discogs: Abbey Road releases",
+       "url": "https://www.discogs.com/master/24047"
+      },
+      {
+       "title": "Not a link",
+       "url": "javascript:alert(1)"
+      }
+     ],
+     "headline": "Hunt the 2019 half-speed reissue under $40.",
+     "summary": "The 2019 anniversary mix is the best value; originals are for collectors.",
+     "pressings": [
+      "2019 50th Anniversary half-speed: best value"
+     ],
+     "price": "About $30-40 for 2019; firsts $150+."
+    },
+    {
+     "id": "ab1",
+     "at": "2026-10-02",
+     "headline": "UK first pressings are collector money.",
+     "summary": "Check the Her Majesty listing on the sleeve to spot a true first.",
+     "check": [
+      "Her Majesty not listed on the back"
+     ],
+     "price": "UK firsts $150-400."
+    }
+   ],
+   "coverAsset": "coverr4",
+   "aboutV": 3
+  },
+  "r6": {
+   "title": "Pet Sounds",
+   "artist": "The Beach Boys",
+   "year": "1966",
+   "status": "wish",
+   "priority": 3,
+   "notes": [],
+   "added": 6,
+   "coverAsset": "coverr6",
+   "aboutAt": 1796126400000,
+   "aboutV": 3
+  }
+ }
+}
