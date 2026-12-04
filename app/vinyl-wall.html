@@ -1186,12 +1186,12 @@ var host = (u) => {
 		return "";
 	}
 };
-var words$1 = (v) => String(v || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+var words$2 = (v) => String(v || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
 var sameName = (s, name) => {
-	const n = words$1(s.name);
-	const w = words$1(name);
+	const n = words$2(s.name);
+	const w = words$2(name);
 	if (w.length < n.length || n.some((x, i) => w[i] !== x)) return false;
-	const place = new Set(words$1(s.place));
+	const place = new Set(words$2(s.place));
 	return w.slice(n.length).every((x) => place.has(x));
 };
 function shopOf(r, list) {
@@ -1236,8 +1236,8 @@ var SMALL = /* @__PURE__ */ new Set([
 	"on"
 ]);
 function wordsMatch(s, typed) {
-	const w = words$1(typed).filter((x) => !SMALL.has(x));
-	const has = [...words$1(s.name), ...words$1(s.place)];
+	const w = words$2(typed).filter((x) => !SMALL.has(x));
+	const has = [...words$2(s.name), ...words$2(s.place)];
 	return w.length > 0 && w.every((x, i) => has.some((h) => h === x || i === w.length - 1 && h.startsWith(x)));
 }
 function shopSuggest(list, typed) {
@@ -4235,7 +4235,7 @@ function fkey(r) {
 	return k === "ordered" ? "ord" : k === "wish" ? r.priority == 1 ? "p1" : r.priority == 3 ? "p3" : "p2" : k === "stream" ? "str" : "own";
 }
 var fold = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-var words = (q) => fold(q).split(/\s+/).filter(Boolean);
+var words$1 = (q) => fold(q).split(/\s+/).filter(Boolean);
 var matches = (r, w) => {
 	const own = kindOf$1(r) === "own" ? [r.catalog, ...moreOwned(r).flatMap((c) => [c.label, c.catalog])] : [];
 	const hay = fold([
@@ -4256,7 +4256,7 @@ function shownList(records, filter, query, only, lists = []) {
 	const all = wallOrder(records);
 	const n = countByKey(all);
 	const on = FKEYS.filter((k) => filter.includes(k) && n[k]);
-	const w = words(query);
+	const w = words$1(query);
 	const L = lists.filter((x) => all.some((r) => onList(r, x)));
 	const listed = (r) => !L.length || L.some((x) => onList(r, x));
 	return {
@@ -10259,8 +10259,21 @@ var EDITION = /\b(remaster(ed)?|edition|deluxe|expanded|anniversary|version|reis
 function tidy(s) {
 	return String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s*[([][^)\]]*[)\]]/g, (m) => EDITION.test(m) ? "" : m).replace(/\s+-\s+[^-]*$/, (m) => EDITION.test(m) ? "" : m).replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/^the /, "");
 }
-var ytMusicUrl = (r) => "https://music.youtube.com/search?q=" + encodeURIComponent(`${r.artist || ""} ${r.title || ""}`.trim());
-var spotifyPrompt = (r) => `album ${r.title || ""} by ${r.artist || ""}`;
+var saved = (r, k, ok) => {
+	const v = r.listen?.[k];
+	return !r.relook && typeof v === "string" && ok.test(v) ? v : "";
+};
+var words = (r) => encodeURIComponent(`${r.artist || ""} ${r.title || ""}`.trim());
+function ytMusicUrl(r) {
+	const id = saved(r, "ytm", /^[A-Za-z0-9_-]{10,64}$/);
+	return id ? "https://music.youtube.com/playlist?list=" + id : "https://music.youtube.com/search?q=" + words(r);
+}
+function spotifySaved(r) {
+	const id = saved(r, "spotify", /^[A-Za-z0-9]{22}$/);
+	return id ? "https://open.spotify.com/album/" + id : "";
+}
+var spotifySearchUrl = (r) => "https://open.spotify.com/search/" + words(r);
+var spotifyPrompts = (r) => [`album ${r.title || ""} by ${r.artist || ""}`, `${r.title || ""} ${r.artist || ""}`];
 function spotifyAlbum(payload, r) {
 	const list = payload?.entities;
 	if (!Array.isArray(list)) return "";
@@ -10303,12 +10316,21 @@ var YouTubeMusicIcon = () => /* @__PURE__ */ jsxs("svg", {
 var item = "text-foreground inline-flex min-h-8 items-center gap-2 underline-offset-2 hover:underline";
 function ListenOn({ r }) {
 	const { hasSpotify, searchSpotify } = useRuntime();
-	const [sp, setSp] = useState({ s: "idle" });
+	const known = spotifySaved(r);
+	const [tap, setSp] = useState({ s: "idle" });
+	const sp = known ? {
+		s: "found",
+		url: known
+	} : tap;
 	const find = async () => {
 		setSp({ s: "looking" });
 		try {
-			const url = spotifyAlbum(await searchSpotify(spotifyPrompt(r)), r);
-			if (!url) return setSp({ s: "none" });
+			let url = "";
+			for (const prompt of spotifyPrompts(r)) if (!url) url = spotifyAlbum(await searchSpotify(prompt), r);
+			if (!url) return setSp({
+				s: "none",
+				url: spotifySearchUrl(r)
+			});
 			setSp({
 				s: "found",
 				url
@@ -10323,30 +10345,26 @@ function ListenOn({ r }) {
 	return /* @__PURE__ */ jsxs("div", {
 		role: "group",
 		"aria-label": "Listen on",
-		className: "mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm",
-		children: [
-			/* @__PURE__ */ jsx("span", {
-				className: "text-foreground-muted text-xs",
-				children: "Listen on"
-			}),
-			/* @__PURE__ */ jsxs("a", {
+		className: "mt-1 flex flex-col gap-0.5",
+		children: [/* @__PURE__ */ jsx("span", {
+			className: "text-foreground-muted text-xs",
+			children: "Listen on"
+		}), /* @__PURE__ */ jsxs("div", {
+			className: "flex flex-wrap items-center gap-x-4 gap-y-1 text-sm",
+			children: [/* @__PURE__ */ jsxs("a", {
 				href: ytMusicUrl(r),
 				target: "_blank",
 				rel: "noopener",
 				"aria-label": "Listen on YouTube Music",
 				className: item,
 				children: [/* @__PURE__ */ jsx(YouTubeMusicIcon, {}), "YouTube Music"]
-			}),
-			hasSpotify && sp.s !== "gone" && /* @__PURE__ */ jsxs(Fragment$1, { children: [sp.s === "found" ? /* @__PURE__ */ jsxs("a", {
+			}), hasSpotify && sp.s !== "gone" && /* @__PURE__ */ jsxs(Fragment$1, { children: [sp.s === "found" || sp.s === "none" ? /* @__PURE__ */ jsxs("a", {
 				href: sp.url,
 				target: "_blank",
 				rel: "noopener",
-				"aria-label": "Listen on Spotify",
+				"aria-label": sp.s === "found" ? "Listen on Spotify" : "Search Spotify",
 				className: item,
-				children: [/* @__PURE__ */ jsx(SpotifyIcon, {}), "Spotify"]
-			}) : sp.s === "none" ? /* @__PURE__ */ jsxs("span", {
-				className: "text-foreground-muted inline-flex min-h-8 items-center gap-2",
-				children: [/* @__PURE__ */ jsx(SpotifyIcon, {}), "Not found on Spotify"]
+				children: [/* @__PURE__ */ jsx(SpotifyIcon, {}), sp.s === "found" ? "Spotify" : "Search Spotify"]
 			}) : /* @__PURE__ */ jsxs("button", {
 				type: "button",
 				"aria-label": "Listen on Spotify",
@@ -10356,10 +10374,10 @@ function ListenOn({ r }) {
 				children: [/* @__PURE__ */ jsx(SpotifyIcon, {}), sp.s === "looking" ? "Finding it…" : "Spotify"]
 			}), /* @__PURE__ */ jsx("span", {
 				role: "status",
-				className: sp.s === "failed" ? "text-foreground-muted text-xs" : "sr-only",
-				children: sp.s === "failed" ? "Spotify didn't answer. Try again." : sp.s === "none" ? "Not found on Spotify" : ""
-			})] })
-		]
+				className: sp.s === "failed" ? "text-foreground-muted w-full text-xs" : "sr-only",
+				children: sp.s === "failed" ? "Spotify didn't answer. Try again." : sp.s === "none" ? "Couldn't find the album on Spotify. Search Spotify instead." : ""
+			})] })]
+		})]
 	});
 }
 // src/sheet/RecordSheet.tsx

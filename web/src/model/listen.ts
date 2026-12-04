@@ -18,8 +18,24 @@ export function tidy(s: unknown): string {
     .replace(/^the /, '')
 }
 
-export const ytMusicUrl = (r: Rec) => 'https://music.youtube.com/search?q=' + encodeURIComponent(`${r.artist || ''} ${r.title || ''}`.trim())
-export const spotifyPrompt = (r: Rec) => `album ${r.title || ''} by ${r.artist || ''}`
+// the album the background task found (lookup.py's listen: {ytm, spotify}); none while a retitled record waits for a new one
+const saved = (r: Rec, k: 'ytm' | 'spotify', ok: RegExp) => {
+  const v = (r.listen as Record<string, unknown> | undefined)?.[k]
+  return !r.relook && typeof v === 'string' && ok.test(v) ? v : ''
+}
+const words = (r: Rec) => encodeURIComponent(`${r.artist || ''} ${r.title || ''}`.trim())
+// YouTube Music: the album, else a search for it
+export function ytMusicUrl(r: Rec) {
+  const id = saved(r, 'ytm', /^[A-Za-z0-9_-]{10,64}$/)
+  return id ? 'https://music.youtube.com/playlist?list=' + id : 'https://music.youtube.com/search?q=' + words(r)
+}
+export function spotifySaved(r: Rec) {
+  const id = saved(r, 'spotify', /^[A-Za-z0-9]{22}$/)
+  return id ? 'https://open.spotify.com/album/' + id : ''
+}
+export const spotifySearchUrl = (r: Rec) => 'https://open.spotify.com/search/' + words(r)
+// the connector's search, worded two ways: its results mix tracks, singles and albums, and hold some back for licensing
+export const spotifyPrompts = (r: Rec) => [`album ${r.title || ''} by ${r.artist || ''}`, `${r.title || ''} ${r.artist || ''}`]
 
 type Entity = { uri?: unknown; name?: unknown; url?: unknown; creators?: { name?: unknown }[]; display?: { type_label?: unknown } }
 // the album's own link (tracking and request id cut off), or '' when nothing in the result is this record

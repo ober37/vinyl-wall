@@ -1,6 +1,6 @@
 // Listen on (#213): matching Spotify's search to the record, and YouTube Music's search link
 import { describe, expect, it } from 'vitest'
-import { spotifyAlbum, tidy, ytMusicUrl } from './listen'
+import { spotifyAlbum, spotifySaved, spotifySearchUrl, tidy, ytMusicUrl } from './listen'
 import type { Rec } from './record'
 
 const R = (title: string, artist: string): Rec => ({ id: 'x', title, artist })
@@ -51,6 +51,21 @@ describe('the Spotify album', () => {
   })
 })
 
-it('YouTube Music searches artist and album', () => {
-  expect(ytMusicUrl(R('Kind of Blue', 'Miles Davis'))).toBe('https://music.youtube.com/search?q=Miles%20Davis%20Kind%20of%20Blue')
+describe('saved links', () => {
+  const abbey = { ...R('Abbey Road', 'The Beatles'), listen: { ytm: 'OLAK5uy_l4Z8njnOK_Q-MOVqKoq9tU98JqO20Mvnw', spotify: '0ETFjACtuP2ADo6LFhL6HN' } }
+  it('YouTube Music opens the album the background task found, else searches artist and album', () => {
+    expect(ytMusicUrl(abbey)).toBe('https://music.youtube.com/playlist?list=OLAK5uy_l4Z8njnOK_Q-MOVqKoq9tU98JqO20Mvnw')
+    expect(ytMusicUrl(R('Kind of Blue', 'Miles Davis'))).toBe('https://music.youtube.com/search?q=Miles%20Davis%20Kind%20of%20Blue')
+  })
+  it('Spotify opens the album found, else nothing saved', () => {
+    expect(spotifySaved(abbey)).toBe('https://open.spotify.com/album/0ETFjACtuP2ADo6LFhL6HN')
+    expect(spotifySaved(R('Kind of Blue', 'Miles Davis'))).toBe('')
+    expect(spotifySearchUrl(abbey)).toBe('https://open.spotify.com/search/The%20Beatles%20Abbey%20Road')
+  })
+  it("a retitled record waits for its new album's links; a bad id is never used", () => {
+    expect(ytMusicUrl({ ...abbey, relook: true })).toBe('https://music.youtube.com/search?q=The%20Beatles%20Abbey%20Road')
+    expect(spotifySaved({ ...abbey, relook: true })).toBe('')
+    expect(ytMusicUrl({ ...abbey, listen: { ytm: 'x"><script>' } })).toMatch(/\/search\?q=/)
+    expect(spotifySaved({ ...abbey, listen: { spotify: '../../evil' } })).toBe('')
+  })
 })

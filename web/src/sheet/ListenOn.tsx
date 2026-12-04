@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { spotifyAlbum, spotifyPrompt, ytMusicUrl } from '../model/listen'
+import { spotifyAlbum, spotifyPrompts, spotifySaved, spotifySearchUrl, ytMusicUrl } from '../model/listen'
 import type { Rec } from '../model/record'
 import { useRuntime } from '../runtime/runtime'
 
-// Listen on (#213): YouTube Music's search, always; Spotify when the viewer has its connector, searched on the first tap (the
-// connector asks then, never on load) and a plain link once found. Logos are the services' own marks, drawn here
+// Listen on (#213): YouTube Music for everyone, the album the background task found or else a search; Spotify for viewers
+// with its connector, the album found, or else searched on the first tap (the connector asks then, never on load) and a
+// plain link once found, or Spotify's own search when it isn't. Logos are the services' own marks, drawn here
 const SpotifyIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6 shrink-0">
     <circle cx="12" cy="12" r="11" fill="#000" />
@@ -27,13 +28,17 @@ const item = 'text-foreground inline-flex min-h-8 items-center gap-2 underline-o
 
 export function ListenOn({ r }: { r: Rec }) {
   const { hasSpotify, searchSpotify } = useRuntime()
-  // looking, found (url), none (no album matched), gone (declined or not connected), or a failure to try again
-  const [sp, setSp] = useState<{ s: 'idle' | 'looking' | 'none' | 'gone' | 'failed' } | { s: 'found'; url: string }>({ s: 'idle' })
+  const known = spotifySaved(r)
+  // looking, found (the album), none (Spotify's search instead), gone (declined or not connected), or a failure to try again
+  const [tap, setSp] = useState<{ s: 'idle' | 'looking' | 'gone' | 'failed' } | { s: 'found' | 'none'; url: string }>({ s: 'idle' })
+  // the saved album wins, even one the background task saves while the sheet is open
+  const sp = known ? ({ s: 'found', url: known } as const) : tap
   const find = async () => {
     setSp({ s: 'looking' })
     try {
-      const url = spotifyAlbum(await searchSpotify(spotifyPrompt(r)), r)
-      if (!url) return setSp({ s: 'none' })
+      let url = ''
+      for (const prompt of spotifyPrompts(r)) if (!url) url = spotifyAlbum(await searchSpotify(prompt), r)
+      if (!url) return setSp({ s: 'none', url: spotifySearchUrl(r) })
       setSp({ s: 'found', url })
       const w = window.open(url, '_blank')
       if (w) w.opener = null
@@ -43,35 +48,32 @@ export function ListenOn({ r }: { r: Rec }) {
     }
   }
   return (
-    <div role="group" aria-label="Listen on" className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+    <div role="group" aria-label="Listen on" className="mt-1 flex flex-col gap-0.5">
       <span className="text-foreground-muted text-xs">Listen on</span>
-      <a href={ytMusicUrl(r)} target="_blank" rel="noopener" aria-label="Listen on YouTube Music" className={item}>
-        <YouTubeMusicIcon />
-        YouTube Music
-      </a>
-      {hasSpotify && sp.s !== 'gone' && (
-        <>
-          {sp.s === 'found' ? (
-            <a href={sp.url} target="_blank" rel="noopener" aria-label="Listen on Spotify" className={item}>
-              <SpotifyIcon />
-              Spotify
-            </a>
-          ) : sp.s === 'none' ? (
-            <span className="text-foreground-muted inline-flex min-h-8 items-center gap-2">
-              <SpotifyIcon />
-              Not found on Spotify
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+        <a href={ytMusicUrl(r)} target="_blank" rel="noopener" aria-label="Listen on YouTube Music" className={item}>
+          <YouTubeMusicIcon />
+          YouTube Music
+        </a>
+        {hasSpotify && sp.s !== 'gone' && (
+          <>
+            {sp.s === 'found' || sp.s === 'none' ? (
+              <a href={sp.url} target="_blank" rel="noopener" aria-label={sp.s === 'found' ? 'Listen on Spotify' : 'Search Spotify'} className={item}>
+                <SpotifyIcon />
+                {sp.s === 'found' ? 'Spotify' : 'Search Spotify'}
+              </a>
+            ) : (
+              <button type="button" aria-label="Listen on Spotify" disabled={sp.s === 'looking'} onClick={find} className={item + ' disabled:opacity-70'}>
+                <SpotifyIcon />
+                {sp.s === 'looking' ? 'Finding it…' : 'Spotify'}
+              </button>
+            )}
+            <span role="status" className={sp.s === 'failed' ? 'text-foreground-muted w-full text-xs' : 'sr-only'}>
+              {sp.s === 'failed' ? "Spotify didn't answer. Try again." : sp.s === 'none' ? "Couldn't find the album on Spotify. Search Spotify instead." : ''}
             </span>
-          ) : (
-            <button type="button" aria-label="Listen on Spotify" disabled={sp.s === 'looking'} onClick={find} className={item + ' disabled:opacity-70'}>
-              <SpotifyIcon />
-              {sp.s === 'looking' ? 'Finding it…' : 'Spotify'}
-            </button>
-          )}
-          <span role="status" className={sp.s === 'failed' ? 'text-foreground-muted text-xs' : 'sr-only'}>
-            {sp.s === 'failed' ? "Spotify didn't answer. Try again." : sp.s === 'none' ? 'Not found on Spotify' : ''}
-          </span>
-        </>
-      )}
+          </>
+        )}
+      </div>
     </div>
   )
 }

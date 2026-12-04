@@ -50,13 +50,41 @@ describe('Listen on', () => {
     expect(within(row()).getByRole('link', { name: 'Listen on Spotify' }).getAttribute('href')).toBe('https://open.spotify.com/album/kob')
   })
 
-  it('says when Spotify has no such album, rather than opening another', async () => {
+  it('tries a second wording, then offers Spotify’s own search rather than another album', async () => {
     const opened = vi.fn(() => ({}))
     vi.stubGlobal('open', opened)
-    const { user, row } = await open({ spotify: () => ({ entities: [album('bt', 'Blue Train', 'John Coltrane')] }) })
+    const { fake, user, row } = await open({ spotify: () => ({ entities: [album('bt', 'Blue Train', 'John Coltrane')] }) })
     await user.click(await within(row()).findByRole('button', { name: 'Listen on Spotify' }))
-    expect(await within(row()).findAllByText('Not found on Spotify')).not.toHaveLength(0)
+    const search = await within(row()).findByRole('link', { name: 'Search Spotify' })
+    expect(search.getAttribute('href')).toBe('https://open.spotify.com/search/Miles%20Davis%20Kind%20of%20Blue')
+    expect(fake.calls.filter((c) => c.path === 'Spotify/search').map((c) => c.data!.prompt)).toEqual(['album Kind of Blue by Miles Davis', 'Kind of Blue Miles Davis'])
     expect(opened).not.toHaveBeenCalled()
+  })
+
+  it('the second wording finds what the first held back', async () => {
+    vi.stubGlobal('open', vi.fn(() => ({})))
+    const { user, row } = await open({
+      spotify: (i) => ({ entities: String(i.prompt).startsWith('album ') ? [] : [album('kob', 'Kind Of Blue', 'Miles Davis')] }),
+    })
+    await user.click(await within(row()).findByRole('button', { name: 'Listen on Spotify' }))
+    expect((await within(row()).findByRole('link', { name: 'Listen on Spotify' })).getAttribute('href')).toBe('https://open.spotify.com/album/kob')
+  })
+
+  it('opens the albums the background task saved, with no search', async () => {
+    const seed = sample()
+    Object.assign(seed.records.r1, { listen: { ytm: 'OLAK5uy_kob1234567', spotify: '42ge6JtPfeF6FEYXCJ50Gu' } })
+    const fake = fakeClaude(seed, { spotify: () => ({ entities: [] }) })
+    render(
+      <RuntimeProvider claude={fake.claude}>
+        <App />
+      </RuntimeProvider>,
+    )
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /^Open Kind of Blue/ }))
+    const row = within(await screen.findByRole('group', { name: 'Listen on' }))
+    expect(row.getByRole('link', { name: 'Listen on YouTube Music' }).getAttribute('href')).toBe('https://music.youtube.com/playlist?list=OLAK5uy_kob1234567')
+    expect((await row.findByRole('link', { name: 'Listen on Spotify' })).getAttribute('href')).toBe('https://open.spotify.com/album/42ge6JtPfeF6FEYXCJ50Gu')
+    expect(fake.calls.filter((c) => c.path === 'Spotify/search')).toEqual([])
   })
 
   it('goes away when the viewer declines, and offers a retry when Spotify fails', async () => {
@@ -80,6 +108,6 @@ describe('Listen on', () => {
     await user.click(await within(row()).findByRole('button', { name: 'Listen on Spotify' }))
     expect(await within(row()).findByText("Spotify didn't answer. Try again.")).toBeTruthy()
     await user.click(within(row()).getByRole('button', { name: 'Listen on Spotify' }))
-    expect(await within(row()).findAllByText('Not found on Spotify')).not.toHaveLength(0)
+    expect(await within(row()).findByRole('link', { name: 'Search Spotify' })).toBeTruthy()
   })
 })
