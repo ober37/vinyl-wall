@@ -35,6 +35,16 @@ describe('lists', () => {
     expect(localStorage.getItem('rw.lists')).toBe(JSON.stringify([L]))
   })
 
+  it('the lists start a row of their own after the other chips, and wrap rather than scroll (#216)', async () => {
+    setup()
+    await screen.findAllByTestId('sleeve')
+    const lists = screen.getByRole('group', { name: 'Lists' })
+    expect(lists.parentElement!.lastElementChild).toBe(lists)
+    expect(lists.className).toMatch(/(^| )w-full( |$)/)
+    expect(lists.className).toMatch(/(^| )flex-wrap( |$)/)
+    expect(lists.className).not.toMatch(/overflow-x|nowrap/)
+  })
+
   it('puts a record on a list in edit mode, and takes it off', async () => {
     const { fake, user } = setup()
     await user.click(await screen.findByRole('button', { name: /^Open Blue Train/ }))
