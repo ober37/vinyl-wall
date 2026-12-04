@@ -11,7 +11,9 @@ plan       picks the waiting records, splits them into groups (4 first, so the w
            <versions.json> is {"records": {id: version}, "artists": {id: version}} from the list output. Records in an
            earlier plan.json (a first pass in the same run) are skipped.
            Lookups: Wikipedia + Wikidata in bulk first, Discogs for the exact pressing (cover, tracklist, runtime),
-           Deezer/iTunes for covers and runtimes, MusicBrainz only when the others miss.
+           Deezer/iTunes for covers and runtimes, MusicBrainz only when the others miss. Every record also gets its
+           Listen on links once (#213): the album's YouTube Music album from Wikidata, else from a MusicBrainz release, and
+           Wikidata's Spotify album; a record that only wants those is looked up for nothing else.
 save       pass 1, nothing for Claude to write: takes the uploaded asset ids and prints the batch that saves the group's
            covers, details, key info, tracklists and artist links, then the next group's covers (or FACTS DONE and
            the first group's Wikipedia intros). Notes the version each write leaves, for pass 2.
@@ -561,6 +563,36 @@ def itunes(rec):
     return {"cover": art or None, "year": (a.get("releaseDate") or "")[:4], "runtime": rt}
 
 
+# A YouTube Music album is an OLAK5uy_ playlist. YouTube leaves albums out of search from cloud servers, so the ids come
+# only from sources that hold them: Wikidata (P4300), else a MusicBrainz release of the album that links one
+YTM_ALBUM = re.compile(r"^OLAK5uy_[A-Za-z0-9_-]{10,60}$")
+SPOTIFY_ID = re.compile(r"^[A-Za-z0-9]{22}$")
+
+
+def mb_ytm(gid):
+    """The YouTube Music album most of the release group's releases link to, or None."""
+    j = fetch("https://musicbrainz.org/ws/2/release", {"release-group": gid, "inc": "url-rels", "limit": 100, "fmt": "json"}) or {}
+    seen = {}
+    for rel in j.get("releases") or []:
+        for x in rel.get("relations") or []:
+            m = re.search(r"[?&]list=(OLAK5uy_[A-Za-z0-9_-]+)", (x.get("url") or {}).get("resource") or "")
+            if m and YTM_ALBUM.match(m.group(1)):
+                seen[m.group(1)] = seen.get(m.group(1), 0) + 1
+    return max(seen, key=seen.get) if seen else None
+
+
+def wd_ytm(e):
+    return next((v for v in claims(e, "P4300") if isinstance(v, str) and YTM_ALBUM.match(v)), None)
+
+
+def listen_links(e, ytm):
+    """{ytm, spotify}: Wikidata's YouTube Music album, else MusicBrainz's (ytm), never another kind of playlist; and
+    Wikidata's Spotify album."""
+    sp = [v for v in claims(e, "P2205") if isinstance(v, str) and SPOTIFY_ID.match(v)]
+    out = {"ytm": wd_ytm(e) or (ytm if ytm and YTM_ALBUM.match(ytm) else None), "spotify": sp[0] if sp else None}
+    return {k: v for k, v in out.items() if v}
+
+
 def mb_group(rec):
     q = f'releasegroup:"{rec["title"]}" AND artist:"{rec["artist"]}"'
     j = fetch("https://musicbrainz.org/ws/2/release-group/", {"query": q, "fmt": "json", "limit": 10}) or {}
@@ -693,14 +725,20 @@ def needs_f(r):
         or ((r.get("aboutV") or 0) < 3 and not ab.get("summary"))  # once more for albums with no article of their own (#32)
 
 
+def needs_l(r):
+    """Listen on links (#213): looked up once, and again when the title or artist changed."""
+    return not r.get("deleted") and not r.get("example") and (not r.get("listenAt") or bool(r.get("relook")))
+
+
 def plan(records_dir, artists_dir, versions_path, work, earlier=None):
     recs, arts, ver = load_dir(records_dir), load_dir(artists_dir) if os.path.isdir(artists_dir) else {}, json.load(open(versions_path))
     e = json.load(open(earlier)) if earlier else {"records": {}, "later": [], "left": 0}
     tried = set(e["records"]) | set(e["later"])  # the second plan leaves the records the first left for the next run
     now_ms = int(time.time() * 1000)
-    todo = [rid for rid, r in recs.items() if rid not in tried and r.get("title") and r.get("artist") and (needs_a(r) or needs_f(r))
-            and due(r, now_ms)]
-    todo.sort(key=lambda rid: (-(recs[rid].get("added") or 0), recs[rid].get("title") or ""))  # newest first: a fresh add goes first
+    full = {rid for rid, r in recs.items() if (needs_a(r) or needs_f(r)) and due(r, now_ms)}
+    todo = [rid for rid, r in recs.items() if rid not in tried and r.get("title") and r.get("artist") and (rid in full or needs_l(r))]
+    # newest first: a fresh add goes first; records that only want their Listen on links after the rest
+    todo.sort(key=lambda rid: (rid not in full, -(recs[rid].get("added") or 0), recs[rid].get("title") or ""))
     todo, rest = todo[:MAX_RECORDS], todo[MAX_RECORDS:]
     later = len(rest)
     # how many of those still wait (not just short of a cover a lookup couldn't find): the page starts the next run for them
@@ -708,7 +746,7 @@ def plan(records_dir, artists_dir, versions_path, work, earlier=None):
     groups = [todo[:FIRST]] + chunks(todo[FIRST:], GROUP) if todo else []
     os.makedirs(work, exist_ok=True)
     _stamp(work, "plan")
-    json.dump({"groups": groups, "later": rest, "left": left, "records": {rid: {"data": recs[rid], "version": ver.get("records", {}).get(rid)} for rid in todo},
+    json.dump({"groups": groups, "later": rest, "left": left, "listenOnly": [rid for rid in todo if rid not in full], "records": {rid: {"data": recs[rid], "version": ver.get("records", {}).get(rid)} for rid in todo},
                "artists": {aid: {"data": a, "version": ver.get("artists", {}).get(aid)} for aid, a in arts.items()}},
               open(os.path.join(work, "plan.json"), "w"))
     if groups:  # look every group up in the background, in order, while the task saves the earlier ones
@@ -728,8 +766,10 @@ def fetch_group(work, g, p, done):
     gdir = os.path.join(work, f"g{g}")
     os.makedirs(os.path.join(gdir, "covers"), exist_ok=True)
     recs = {rid: p["records"][rid]["data"] for rid in p["groups"][g]}
-    A = {rid for rid, r in recs.items() if needs_a(r)}
-    F = {rid for rid, r in recs.items() if needs_f(r)}
+    only = set(p.get("listenOnly") or [])  # wants its Listen on links and nothing else (not due for the rest)
+    A = {rid for rid, r in recs.items() if needs_a(r) and rid not in only}
+    F = {rid for rid, r in recs.items() if needs_f(r) and rid not in only}
+    Lk = {rid for rid, r in recs.items() if needs_l(r)}
     now_ms = int(time.time() * 1000)
 
     # sources that don't depend on Wikipedia run alongside it
@@ -742,6 +782,8 @@ def fetch_group(work, g, p, done):
 
     def _per_record(rid):
         r = recs[rid]
+        if rid in only:
+            return rid, {"discogs": None}
         out = {"discogs": discogs_release(r.get("discogsId")) if r.get("discogsId") else None}
         if r.get("relook") and out["discogs"] and not pressing_ok(out["discogs"], r):
             out["discogs"] = None  # still linked to the old album's pressing (#94)
@@ -768,6 +810,8 @@ def fetch_group(work, g, p, done):
 
     def _mb(rid):
         r, s = recs[rid], src[rid]
+        if rid in only:
+            return rid, {}
         want_q = rid in F and rid not in album_q
         want_tracks = rid in F and not s["discogs"]
         want_cover = rid in A and wants_cover(r) and not cover_hint(r) and not _discogs_image(s["discogs"]) \
@@ -832,6 +876,17 @@ def fetch_group(work, g, p, done):
         hit = album_section(pages.get(at), recs[rid]["title"])
         if hit:
             via[rid] = (*hit, label(artist_q[rid]) or bare_title(at), at)
+    # MusicBrainz, for the albums Wikidata has no YouTube Music album for (a thin record only through Wikidata)
+    def ytm(rid):
+        try:
+            gid = mbr.get(rid, {}).get("gid") or (mb_group(recs[rid]) or {}).get("id")
+            return rid, mb_ytm(gid) if gid else None
+        except Exception:
+            stats["errors"] += 1
+            return rid, None
+    ask = [rid for rid in Lk if not thin(recs[rid]) and not wd_ytm(ENT.get(album_q.get(rid)) or {})]
+    with ThreadPoolExecutor(2) as ex:
+        ytm_found = dict(ex.map(ytm, ask))
     t_wiki = time.time()
 
     found, artists, covers = {}, {}, {}
@@ -841,6 +896,8 @@ def fetch_group(work, g, p, done):
         e = ENT.get(q) or {} if q else {}
         dz, it, dg = s.get("deezer") or {}, s.get("itunes") or {}, s["discogs"]
         f = {"needA": rid in A, "needF": rid in F, "fill": {}, "coverUrl": None}
+        if rid in Lk:
+            f["needL"], f["listen"] = True, listen_links(e, ytm_found.get(rid))
 
         if rid in A:
             f["fill"] = facts(r, e, dz, it, dg, m.get("year"))
@@ -921,6 +978,8 @@ def fetch_group(work, g, p, done):
     for rid, f in found.items():
         f["summarise"] = bool(f.get("albumIntro") or (artists.get(f.get("artistKey")) or {}).get("intro"))
         f["retry"] = (failed or rid in wiki_failed) and f["needF"] and not f.get("albumIntro")
+        # links not found because Wikimedia failed: looked up again next run
+        f["listenRetry"] = f.get("needL", False) and not f.get("listen") and (failed or rid in wiki_failed)
     tmp = os.path.join(gdir, "found.json.tmp")
     json.dump({"found": found, "artists": artists, "secs": round(time.time() - t0, 1)}, open(tmp, "w"))
     os.replace(tmp, os.path.join(gdir, "found.json"))  # appears whole, so a waiting step never reads half a file
@@ -1108,7 +1167,8 @@ def _print_group(work, p, g, proc=None):
     print(f"GROUP {g} of {len(p['groups'])} (looked up in {fj.get('secs', '?')}s)")
     for rid, f in fj["found"].items():
         r = p["records"][rid]["data"]
-        bits = list(f["fill"]) + (["cover"] if f.get("cover") else []) + (["about"] if f.get("about") else [])
+        bits = list(f["fill"]) + (["cover"] if f.get("cover") else []) + (["about"] if f.get("about") else []) \
+            + (["listen on links"] if f.get("listen") else [])
         print(f"- {rid}: {r['title']} / {r['artist']}: {', '.join(bits) or 'nothing found'}")
     print(f"COVERS {g}: " + json.dumps(covers))
 
@@ -1154,11 +1214,17 @@ def save(work, g, *pairs):
                 d["artistRef"] = f["artistKey"]
             if not f["summarise"] and not f["retry"]:  # nothing to write: done now; a rate-limited miss waits for the next run
                 d["aboutAt"], d["aboutV"] = today, 3
+        if f.get("needL") and not f.get("listenRetry"):  # the old album's links go when a retitled one finds none
+            if f.get("listen"):
+                d["listen"] = f["listen"]
+            elif "listen" in r:
+                d["listen"] = DEL
+            d["listenAt"] = today
         # still short of a cover or runtime, or rate-limited: one more try counted; resolved: the count goes
         if (f["needA"] and not ((has_cover(r) or d.get("coverAsset")) and (r.get("runtime") or d.get("runtime")))) \
                 or f["retry"]:
             d.update(lookTries=tries(r) + 1, lookedAt=int(time.time() * 1000), lookV=LOOKUP_V)
-        elif "lookTries" in r:
+        elif "lookTries" in r and (f["needA"] or f["needF"]):
             d.update(lookTries=DEL, lookedAt=DEL, lookV=DEL)
         v = p["records"][rid]["version"]
         add("update", "records", rid, d, v)
