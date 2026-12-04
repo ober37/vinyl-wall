@@ -48,8 +48,7 @@ export function ListenOn({ r }: { r: Rec }) {
     }
   }
   return (
-    <div role="group" aria-label="Listen on" className="mt-1 flex flex-col gap-0.5">
-      <span className="text-foreground-muted text-xs">Listen on</span>
+    <div role="group" aria-label="Listen on" className="mt-1">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
         <a href={ytMusicUrl(r)} target="_blank" rel="noopener" aria-label="Listen on YouTube Music" className={item}>
           <YouTubeMusicIcon />

@@ -10342,14 +10342,11 @@ function ListenOn({ r }) {
 			setSp({ s: code === "not_granted" || code === "server_not_connected" || code === "selection_required" ? "gone" : "failed" });
 		}
 	};
-	return /* @__PURE__ */ jsxs("div", {
+	return /* @__PURE__ */ jsx("div", {
 		role: "group",
 		"aria-label": "Listen on",
-		className: "mt-1 flex flex-col gap-0.5",
-		children: [/* @__PURE__ */ jsx("span", {
-			className: "text-foreground-muted text-xs",
-			children: "Listen on"
-		}), /* @__PURE__ */ jsxs("div", {
+		className: "mt-1",
+		children: /* @__PURE__ */ jsxs("div", {
 			className: "flex flex-wrap items-center gap-x-4 gap-y-1 text-sm",
 			children: [/* @__PURE__ */ jsxs("a", {
 				href: ytMusicUrl(r),
@@ -10377,7 +10374,7 @@ function ListenOn({ r }) {
 				className: sp.s === "failed" ? "text-foreground-muted w-full text-xs" : "sr-only",
 				children: sp.s === "failed" ? "Spotify didn't answer. Try again." : sp.s === "none" ? "Couldn't find the album on Spotify. Search Spotify instead." : ""
 			})] })]
-		})]
+		})
 	});
 }
 // src/sheet/RecordSheet.tsx
