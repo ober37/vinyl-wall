@@ -80,7 +80,7 @@ Publish `app/vinyl-wall.html` as a **new** artifact:
     "user": {},
     "assets": {},
     "downloads": true,
-    "mcp": {"servers": [{"server": "Claude Code Remote", "tools": ["fire_trigger"]}]}
+    "mcp": {"servers": [{"server": "Claude Code Remote", "tools": ["fire_trigger"]}, {"server": "Spotify", "tools": ["search"]}]}
   }
   ```
 - `description`: "Album covers hanging on a rack: your vinyl collection, wishlist, listening log and gear."

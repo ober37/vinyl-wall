@@ -1576,6 +1576,7 @@ function RuntimeProvider({ claude, children }) {
 	const [myId, setMyId] = useState(null);
 	const [tokenHint, setTokenHint] = useState("");
 	const [hasMcp, setHasMcp] = useState(false);
+	const [hasSpotify, setHasSpotify] = useState(false);
 	const [error, setError] = useState("");
 	const [notice, setNotice] = useState("");
 	const db = useRef(null);
@@ -1631,6 +1632,7 @@ function RuntimeProvider({ claude, children }) {
 			db.current = d;
 			mcp.current = m;
 			setHasMcp(!!m);
+			if (typeof m?.listTools === "function") m.listTools("Spotify").then((l) => alive && setHasSpotify(l.servers.some((s) => s.server === "Spotify" && s.tools.some((t) => t.name === "search")))).catch(() => {});
 			assets.current = a;
 			setHasAssets(!!a);
 			downloads.current = dl;
@@ -1929,6 +1931,12 @@ function RuntimeProvider({ claude, children }) {
 		canEdit,
 		myId,
 		hasMcp,
+		hasSpotify,
+		searchSpotify: (prompt) => mcp.current ? mcp.current.callTool("Spotify", "search", {
+			prompt,
+			language: navigator.language || "en-US",
+			limit: 10
+		}).then((x) => x.payload) : Promise.reject({ code: "server_not_connected" }),
 		hasAssets,
 		error,
 		notice,
@@ -2021,6 +2029,7 @@ function RuntimeProvider({ claude, children }) {
 		myId,
 		tokenHint,
 		hasMcp,
+		hasSpotify,
 		hasAssets,
 		hasDownloads,
 		error,
@@ -10245,6 +10254,114 @@ function ViewBody({ r, msg, onMoved, onAddWhy, onEditCopy, want, setWant, tab, s
 		]
 	});
 }
+// src/model/listen.ts
+var EDITION = /\b(remaster(ed)?|edition|deluxe|expanded|anniversary|version|reissue|mono|stereo|bonus)\b/;
+function tidy(s) {
+	return String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s*[([][^)\]]*[)\]]/g, (m) => EDITION.test(m) ? "" : m).replace(/\s+-\s+[^-]*$/, (m) => EDITION.test(m) ? "" : m).replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/^the /, "");
+}
+var ytMusicUrl = (r) => "https://music.youtube.com/search?q=" + encodeURIComponent(`${r.artist || ""} ${r.title || ""}`.trim());
+var spotifyPrompt = (r) => `album ${r.title || ""} by ${r.artist || ""}`;
+function spotifyAlbum(payload, r) {
+	const list = payload?.entities;
+	if (!Array.isArray(list)) return "";
+	const title = tidy(r.title);
+	const artist = tidy(r.artist);
+	if (!title || !artist) return "";
+	const hits = list.filter((e) => String(e?.uri ?? "").startsWith("spotify:album:") && tidy(e.name) === title && Array.isArray(e.creators) && e.creators.some((c) => tidy(c?.name) === artist) && String(e.url ?? "").startsWith("https://open.spotify.com/album/"));
+	const best = hits.find((e) => e.display?.type_label === "Album") ?? hits[0];
+	return best ? String(best.url).split(/[?#]/)[0] : "";
+}
+// src/sheet/ListenOn.tsx
+var SpotifyIcon = () => /* @__PURE__ */ jsxs("svg", {
+	viewBox: "0 0 24 24",
+	"aria-hidden": "true",
+	className: "size-6 shrink-0",
+	children: [/* @__PURE__ */ jsx("circle", {
+		cx: "12",
+		cy: "12",
+		r: "11",
+		fill: "#000"
+	}), /* @__PURE__ */ jsx("path", {
+		fill: "#1ED760",
+		d: "M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"
+	})]
+});
+var YouTubeMusicIcon = () => /* @__PURE__ */ jsxs("svg", {
+	viewBox: "0 0 24 24",
+	"aria-hidden": "true",
+	className: "size-6 shrink-0",
+	children: [/* @__PURE__ */ jsx("circle", {
+		cx: "12",
+		cy: "12",
+		r: "11",
+		fill: "#fff"
+	}), /* @__PURE__ */ jsx("path", {
+		fill: "#FF0000",
+		d: "M12 0C5.376 0 0 5.376 0 12s5.376 12 12 12 12-5.376 12-12S18.624 0 12 0zm0 19.104c-3.924 0-7.104-3.18-7.104-7.104S8.076 4.896 12 4.896s7.104 3.18 7.104 7.104-3.18 7.104-7.104 7.104zm0-13.332c-3.432 0-6.228 2.796-6.228 6.228S8.568 18.228 12 18.228s6.228-2.796 6.228-6.228S15.432 5.772 12 5.772zM9.684 15.54V8.46L15.816 12l-6.132 3.54z"
+	})]
+});
+var item = "text-foreground inline-flex min-h-8 items-center gap-2 underline-offset-2 hover:underline";
+function ListenOn({ r }) {
+	const { hasSpotify, searchSpotify } = useRuntime();
+	const [sp, setSp] = useState({ s: "idle" });
+	const find = async () => {
+		setSp({ s: "looking" });
+		try {
+			const url = spotifyAlbum(await searchSpotify(spotifyPrompt(r)), r);
+			if (!url) return setSp({ s: "none" });
+			setSp({
+				s: "found",
+				url
+			});
+			const w = window.open(url, "_blank");
+			if (w) w.opener = null;
+		} catch (e) {
+			const code = e?.code;
+			setSp({ s: code === "not_granted" || code === "server_not_connected" || code === "selection_required" ? "gone" : "failed" });
+		}
+	};
+	return /* @__PURE__ */ jsxs("div", {
+		role: "group",
+		"aria-label": "Listen on",
+		className: "mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm",
+		children: [
+			/* @__PURE__ */ jsx("span", {
+				className: "text-foreground-muted text-xs",
+				children: "Listen on"
+			}),
+			/* @__PURE__ */ jsxs("a", {
+				href: ytMusicUrl(r),
+				target: "_blank",
+				rel: "noopener",
+				"aria-label": "Listen on YouTube Music",
+				className: item,
+				children: [/* @__PURE__ */ jsx(YouTubeMusicIcon, {}), "YouTube Music"]
+			}),
+			hasSpotify && sp.s !== "gone" && /* @__PURE__ */ jsxs(Fragment$1, { children: [sp.s === "found" ? /* @__PURE__ */ jsxs("a", {
+				href: sp.url,
+				target: "_blank",
+				rel: "noopener",
+				"aria-label": "Listen on Spotify",
+				className: item,
+				children: [/* @__PURE__ */ jsx(SpotifyIcon, {}), "Spotify"]
+			}) : sp.s === "none" ? /* @__PURE__ */ jsxs("span", {
+				className: "text-foreground-muted inline-flex min-h-8 items-center gap-2",
+				children: [/* @__PURE__ */ jsx(SpotifyIcon, {}), "Not found on Spotify"]
+			}) : /* @__PURE__ */ jsxs("button", {
+				type: "button",
+				"aria-label": "Listen on Spotify",
+				disabled: sp.s === "looking",
+				onClick: find,
+				className: item + " disabled:opacity-70",
+				children: [/* @__PURE__ */ jsx(SpotifyIcon, {}), sp.s === "looking" ? "Finding it…" : "Spotify"]
+			}), /* @__PURE__ */ jsx("span", {
+				role: "status",
+				className: sp.s === "failed" ? "text-foreground-muted text-xs" : "sr-only",
+				children: sp.s === "failed" ? "Spotify didn't answer. Try again." : sp.s === "none" ? "Not found on Spotify" : ""
+			})] })
+		]
+	});
+}
 // src/sheet/RecordSheet.tsx
 var SAVE_DELAY = 700;
 var PRIORITY = [
@@ -10519,6 +10636,7 @@ function RecordSheet({ id, onClose, onBack, onDiscogs }) {
 									})]
 								}) }, x))
 							}),
+							!editing && /* @__PURE__ */ jsx(ListenOn, { r }, r.id),
 							/* @__PURE__ */ jsxs("div", {
 								className: status ? "mt-1 flex flex-wrap items-center gap-x-2 text-xs" : void 0,
 								children: [/* @__PURE__ */ jsx("p", {
@@ -12461,6 +12579,7 @@ height:100%}
 .max-h-full{max-height:100%}
 .min-h-0{min-height:0}
 .min-h-4{min-height:calc(var(--spacing) * 4)}
+.min-h-8{min-height:calc(var(--spacing) * 8)}
 .min-h-16{min-height:calc(var(--spacing) * 16)}
 .min-h-20{min-height:calc(var(--spacing) * 20)}
 .min-h-24{min-height:calc(var(--spacing) * 24)}
@@ -13318,6 +13437,7 @@ transition-duration:.1s}
 transition-timing-function:var(--ease-in-out)}
 .disabled\:pointer-events-none:disabled{pointer-events:none}
 .disabled\:cursor-not-allowed:disabled{cursor:not-allowed}
+.disabled\:opacity-70:disabled{opacity:.7}
 .disabled\:opacity-disabled:disabled{opacity:var(--opacity-disabled)}
 :where([aria-orientation=vertical]) .in-aria-\[orientation\=vertical\]\:rounded-md{border-radius:var(--radius-md)}
 :where([aria-orientation=vertical]) .in-aria-\[orientation\=vertical\]\:rounded-sm{border-radius:var(--radius-sm)}

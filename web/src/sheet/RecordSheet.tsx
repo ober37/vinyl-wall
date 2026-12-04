@@ -30,6 +30,7 @@ import { EditForm } from './EditForm'
 import type { WantMsg } from './ResearchTab'
 import { Badges } from './Badges'
 import { ViewBody } from './ViewBody'
+import { ListenOn } from './ListenOn'
 
 const SAVE_DELAY = 700
 // a hunt's badge says how much it's wanted
@@ -304,6 +305,7 @@ export function RecordSheet({ id, onClose, onBack, onDiscogs }: { id: string | n
                     ))}
                   </ul>
                 )}
+                {!editing && <ListenOn key={r.id} r={r} />}
                 {/* waiting on the background task: the record's one lookup line, gone when the task fills it in. Always there
                     (out of the way when empty), so a screen reader hears it start */}
                 <div className={status ? 'mt-1 flex flex-wrap items-center gap-x-2 text-xs' : undefined}>

@@ -3,7 +3,7 @@
 // Any collection path works (records, gear, data/users/<id>, ...); a doc path is its collection plus an id.
 
 type Data = Record<string, Record<string, unknown>>
-export type Call = { path: string; op: 'update' | 'set' | 'delete' | 'fire' | 'upload'; data?: Record<string, unknown> }
+export type Call = { path: string; op: 'update' | 'set' | 'delete' | 'fire' | 'upload' | 'call'; data?: Record<string, unknown> }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 function merge(a: Record<string, unknown>, b: Record<string, unknown>) {
@@ -30,6 +30,8 @@ export function fakeClaude(
     failSettingsLoad?: boolean
     userId?: string
     mcp?: 'ok' | 'denied' | 'none'
+    // the viewer's Spotify connector (#213): absent, not connected; a function, its search (throw to fail)
+    spotify?: (input: Record<string, unknown>) => unknown
     oldRuntime?: boolean
     failCreate?: boolean
     assets?: 'ok' | 'fail' | 'none'
@@ -134,8 +136,17 @@ export function fakeClaude(
   }
   if (opts.oldRuntime) delete user.can
   const mcp = {
+    async listTools(server?: string) {
+      const all = opts.spotify ? [{ server: 'Spotify', authStatus: 'connected', tools: [{ name: 'search', description: '' }] }] : []
+      return { servers: all.filter((s) => !server || s.server === server) }
+    },
     async callTool(server: string, tool: string, input: Record<string, unknown>) {
       if (opts.mcp === 'denied') throw { code: 'not_granted', message: 'Not granted' }
+      if (server === 'Spotify') {
+        calls.push({ path: `${server}/${tool}`, op: 'call', data: input })
+        if (!opts.spotify) throw { code: 'server_not_connected', message: 'Not connected' }
+        return { content: [], payload: opts.spotify(input) }
+      }
       calls.push({ path: `${server}/${tool}`, op: 'fire', data: input })
       return { payload: {} }
     },

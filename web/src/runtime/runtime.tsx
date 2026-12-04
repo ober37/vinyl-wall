@@ -31,6 +31,9 @@ type Runtime = {
   // this viewer's id (their private data lives under data/users/<id>), and what this view can do
   myId: string | null
   hasMcp: boolean
+  // the viewer has the Spotify connector (#213); searchSpotify resolves its search result, or rejects with the McpError
+  hasSpotify: boolean
+  searchSpotify: (prompt: string) => Promise<unknown>
   // uploads (Editors only; null for everyone else)
   hasAssets: boolean
   // one write at a time, so a record never has two in flight; resolves false when the write was refused
@@ -115,6 +118,7 @@ export function RuntimeProvider({ claude, children }: { claude: Window['claude']
   const [myId, setMyId] = useState<string | null>(null)
   const [tokenHint, setTokenHint] = useState('')
   const [hasMcp, setHasMcp] = useState(false)
+  const [hasSpotify, setHasSpotify] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const db = useRef<Db | null>(null)
@@ -155,6 +159,11 @@ export function RuntimeProvider({ claude, children }: { claude: Window['claude']
       db.current = d
       mcp.current = m
       setHasMcp(!!m)
+      // listing never asks the viewer; a connector they haven't connected lists with no tools, or not at all
+      if (typeof m?.listTools === 'function')
+        m.listTools('Spotify')
+          .then((l) => alive && setHasSpotify(l.servers.some((s) => s.server === 'Spotify' && s.tools.some((t) => t.name === 'search'))))
+          .catch(() => {})
       assets.current = a
       setHasAssets(!!a)
       downloads.current = dl
@@ -478,6 +487,11 @@ export function RuntimeProvider({ claude, children }: { claude: Window['claude']
       canEdit,
       myId,
       hasMcp,
+      hasSpotify,
+      searchSpotify: (prompt) =>
+        mcp.current
+          ? mcp.current.callTool('Spotify', 'search', { prompt, language: navigator.language || 'en-US', limit: 10 }).then((x) => x.payload)
+          : Promise.reject({ code: 'server_not_connected' }),
       hasAssets,
       error,
       notice,
@@ -550,7 +564,7 @@ export function RuntimeProvider({ claude, children }: { claude: Window['claude']
       flushSync,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [status, records, settings, artists, gear, setups, canEdit, myId, tokenHint, hasMcp, hasAssets, hasDownloads, error, notice],
+    [status, records, settings, artists, gear, setups, canEdit, myId, tokenHint, hasMcp, hasSpotify, hasAssets, hasDownloads, error, notice],
   )
 
   return <Ctx value={value}>{children}</Ctx>
