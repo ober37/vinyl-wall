@@ -12,8 +12,8 @@ plan       picks the waiting records, splits them into groups (4 first, so the w
            earlier plan.json (a first pass in the same run) are skipped.
            Lookups: Wikipedia + Wikidata in bulk first, Discogs for the exact pressing (cover, tracklist, runtime),
            Deezer/iTunes for covers and runtimes, MusicBrainz only when the others miss. Every record also gets its
-           Listen on links once (#213): the album on YouTube Music's own search (else Wikidata's) and Wikidata's Spotify
-           album; a record that only wants those is looked up for nothing else.
+           Listen on links once (#213): the album's YouTube Music album from Wikidata, else from a MusicBrainz release, and
+           Wikidata's Spotify album; a record that only wants those is looked up for nothing else.
 save       pass 1, nothing for Claude to write: takes the uploaded asset ids and prints the batch that saves the group's
            covers, details, key info, tracklists and artist links, then the next group's covers (or FACTS DONE and
            the first group's Wikipedia intros). Notes the version each write leaves, for pass 2.
@@ -127,14 +127,11 @@ def cover_hint(r):
         and urllib.parse.urlsplit(h).hostname in DISCOGS_IMAGES else None
 
 
-def fetch(url, params=None, raw=False, body=None):
+def fetch(url, params=None, raw=False):
     if params:
         url += "?" + urllib.parse.urlencode(params)
     host = urllib.parse.urlparse(url).hostname or ""
     headers = {"User-Agent": UA}
-    data = None
-    if body is not None:  # a JSON POST (YouTube Music's search)
-        data, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
     if TOKEN and host == "api.discogs.com":
         headers["Authorization"] = "Discogs token=" + TOKEN
     tries = 6  # a batched Wikimedia call that gives up costs many albums at once, so rate limits get waited out
@@ -143,7 +140,7 @@ def fetch(url, params=None, raw=False, body=None):
             GATES[host].wait()
         stats["calls"] += 1
         try:
-            with OPENER.open(urllib.request.Request(url, data=data, headers=headers), timeout=30) as r:
+            with OPENER.open(urllib.request.Request(url, headers=headers), timeout=30) as r:
                 body = r.read(MAX_BODY + 1)
             if len(body) > MAX_BODY:
                 stats["errors"] += 1
@@ -566,48 +563,33 @@ def itunes(rec):
     return {"cover": art or None, "year": (a.get("releaseDate") or "")[:4], "runtime": rt}
 
 
-# YouTube Music's own web search, filtered to albums. Unofficial: if it changes, nothing is found and the page keeps its
-# search link. An album counts only when its title and one of its artists match the record
-YTM_ALBUMS = "EgWKAQIYAWoMEA4QChADEAQQCRAF"
-YTM_ID = re.compile(r"^[A-Za-z0-9_-]{10,64}$")
+# A YouTube Music album is an OLAK5uy_ playlist. YouTube leaves albums out of search from cloud servers, so the ids come
+# only from sources that hold them: Wikidata (P4300), else a MusicBrainz release of the album that links one
+YTM_ALBUM = re.compile(r"^OLAK5uy_[A-Za-z0-9_-]{10,60}$")
 SPOTIFY_ID = re.compile(r"^[A-Za-z0-9]{22}$")
 
 
-def _ytm_items(o):
-    if isinstance(o, dict):
-        if "musicResponsiveListItemRenderer" in o:
-            yield o["musicResponsiveListItemRenderer"]
-        for v in o.values():
-            yield from _ytm_items(v)
-    elif isinstance(o, list):
-        for v in o:
-            yield from _ytm_items(v)
+def mb_ytm(gid):
+    """The YouTube Music album most of the release group's releases link to, or None."""
+    j = fetch("https://musicbrainz.org/ws/2/release", {"release-group": gid, "inc": "url-rels", "limit": 100, "fmt": "json"}) or {}
+    seen = {}
+    for rel in j.get("releases") or []:
+        for x in rel.get("relations") or []:
+            m = re.search(r"[?&]list=(OLAK5uy_[A-Za-z0-9_-]+)", (x.get("url") or {}).get("resource") or "")
+            if m and YTM_ALBUM.match(m.group(1)):
+                seen[m.group(1)] = seen.get(m.group(1), 0) + 1
+    return max(seen, key=seen.get) if seen else None
 
 
-def ytm_album(rec):
-    j = fetch("https://music.youtube.com/youtubei/v1/search?prettyPrint=false",
-              body={"context": {"client": {"clientName": "WEB_REMIX", "clientVersion": "1.20241127.01.00", "hl": "en"}},
-                    "query": f"{rec['artist']} {rec['title']}", "params": YTM_ALBUMS}) or {}
-    for it in _ytm_items(j):
-        cols = ["".join(x.get("text", "") for x in ((c.get("musicResponsiveListItemFlexColumnRenderer") or {}).get("text") or {}).get("runs") or [])
-                for c in it.get("flexColumns") or []]
-        if len(cols) < 2 or not title_ok(rec["title"], cols[0]):
-            continue
-        by = [x.strip() for x in cols[1].split("\u2022")[1:]]  # "Album • Kendrick Lamar • 2015"
-        if not any(artist_ok(rec["artist"], a) for a in by):
-            continue
-        m = re.search(r"OLAK5uy_[A-Za-z0-9_-]+", json.dumps(it))
-        if m:
-            return m.group(0)
-    return None
+def wd_ytm(e):
+    return next((v for v in claims(e, "P4300") if isinstance(v, str) and YTM_ALBUM.match(v)), None)
 
 
 def listen_links(e, ytm):
-    """{ytm, spotify}: the album YouTube Music's search shows (the one its own app opens), else Wikidata's YouTube Music
-    album (an OLAK5uy_ one), else any playlist Wikidata has for it; and Wikidata's Spotify album."""
-    yt = [v for v in claims(e, "P4300") if isinstance(v, str) and YTM_ID.match(v)]
+    """{ytm, spotify}: Wikidata's YouTube Music album, else MusicBrainz's (ytm), never another kind of playlist; and
+    Wikidata's Spotify album."""
     sp = [v for v in claims(e, "P2205") if isinstance(v, str) and SPOTIFY_ID.match(v)]
-    out = {"ytm": ytm or next((v for v in yt if v.startswith("OLAK5uy_")), None) or (yt[0] if yt else None), "spotify": sp[0] if sp else None}
+    out = {"ytm": wd_ytm(e) or (ytm if ytm and YTM_ALBUM.match(ytm) else None), "spotify": sp[0] if sp else None}
     return {k: v for k, v in out.items() if v}
 
 
@@ -894,15 +876,16 @@ def fetch_group(work, g, p, done):
         hit = album_section(pages.get(at), recs[rid]["title"])
         if hit:
             via[rid] = (*hit, label(artist_q[rid]) or bare_title(at), at)
-    # YouTube Music's search (a thin record only through Wikidata)
+    # MusicBrainz, for the albums Wikidata has no YouTube Music album for (a thin record only through Wikidata)
     def ytm(rid):
         try:
-            return rid, ytm_album(recs[rid])
+            gid = mbr.get(rid, {}).get("gid") or (mb_group(recs[rid]) or {}).get("id")
+            return rid, mb_ytm(gid) if gid else None
         except Exception:
             stats["errors"] += 1
             return rid, None
-    ask = [rid for rid in Lk if not thin(recs[rid])]
-    with ThreadPoolExecutor(4) as ex:
+    ask = [rid for rid in Lk if not thin(recs[rid]) and not wd_ytm(ENT.get(album_q.get(rid)) or {})]
+    with ThreadPoolExecutor(2) as ex:
         ytm_found = dict(ex.map(ytm, ask))
     t_wiki = time.time()
 

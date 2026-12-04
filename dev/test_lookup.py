@@ -189,8 +189,8 @@ L.mb_tracks = lambda gid: {"tracks": [{"pos": "A1", "title": "x"}], "tracksSourc
 L.mb_wikidata, L.pick_albums, L.extracts, L.full_texts = (lambda gid: None), (lambda recs: {}), (lambda *a, **k: {}), (lambda *a, **k: {})
 L.pick_artists = lambda want, failed: {rid: "Q900" for rid in want}
 L.get_cover = lambda url, dst: dst
-YTM, yt_real = {}, L.ytm_album
-L.ytm_album = lambda r: YTM.get(r["title"])
+YTM, mb_ytm_real = {}, L.mb_ytm
+L.mb_ytm = lambda gid: YTM.get(gid)
 thins = {"t": {"title": "Test", "artist": "Test"}, "u": {"title": "Untitled", "artist": "Unknown"},
          "m": {"title": "Mahjong", "artist": "ASAVA"}, "a": aja}
 work = tempfile.mkdtemp()
@@ -280,27 +280,27 @@ check("listen: deleted and example records don't", not L.needs_l({"deleted": Tru
 wde = lambda yt=(), sp=(): {"claims": {"P4300": [{"rank": "normal", "mainsnak": {"datavalue": {"value": v}}} for v in yt],
                                        "P2205": [{"rank": "normal", "mainsnak": {"datavalue": {"value": v}}} for v in sp]}}
 SP = "0ETFjACtuP2ADo6LFhL6HN"
-check("listen: YouTube Music's search first, then Wikidata's album, then its playlist",
-      L.listen_links(wde(["PLx1234567890", "OLAK5uy_wd12345"], [SP]), "OLAK5uy_search1") == {"ytm": "OLAK5uy_search1", "spotify": SP}
-      and L.listen_links(wde(["PLx1234567890", "OLAK5uy_wd12345"]), None) == {"ytm": "OLAK5uy_wd12345"}
-      and L.listen_links(wde(["PLx1234567890"]), None) == {"ytm": "PLx1234567890"})
-check("listen: an id that isn't one is dropped", L.listen_links(wde(["../x"], ["short"]), None) == {})
-item = lambda title, sub, pid: {"musicResponsiveListItemRenderer": {"flexColumns": [
-    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": title}]}}},
-    {"musicResponsiveListItemFlexColumnRenderer": {"text": {"runs": [{"text": sub}]}}}],
-    "overlay": {"playlistId": pid}}}
-res = {"contents": [item("good kid, m.A.A.d. city", "Album \u2022 Kendrick Lamar \u2022 2012", "OLAK5uy_gkmc"),
-                    item("To Pimp A Butterfly", "Album \u2022 Someone Else \u2022 2015", "OLAK5uy_other"),
-                    item("To Pimp A Butterfly", "Album \u2022 Kendrick Lamar \u2022 2015", "OLAK5uy_tpab")]}
+check("listen: Wikidata's YouTube Music album first, then MusicBrainz's, never another kind of playlist",
+      L.listen_links(wde(["PLx1234567890", "OLAK5uy_wd1234567890"], [SP]), "OLAK5uy_mb1234567890") == {"ytm": "OLAK5uy_wd1234567890", "spotify": SP}
+      and L.listen_links(wde(["PLx1234567890"]), "OLAK5uy_mb1234567890") == {"ytm": "OLAK5uy_mb1234567890"}
+      and L.listen_links(wde(["PLx1234567890"]), None) == {})
+check("listen: an id that isn't one is dropped", L.listen_links(wde(["../x"], ["short"]), "PLnope") == {})
+rel = lambda *urls: {"relations": [{"url": {"resource": u}} for u in urls]}
 real_fetch, sent = L.fetch, []
-L.fetch = lambda url, *a, **k: (sent.append((url, k.get("body"))), res)[1]
-check("listen: the YouTube Music album whose title and artist match", yt_real({"title": "To Pimp a Butterfly", "artist": "Kendrick Lamar"}) == "OLAK5uy_tpab"
-      and sent[0][0].startswith("https://music.youtube.com/") and sent[0][1]["query"] == "Kendrick Lamar To Pimp a Butterfly", sent)
-check("listen: no match, no link", yt_real({"title": "Quiet Lanterns of Ostend", "artist": "Nobody"}) is None)
+L.fetch = lambda url, params=None, **k: (sent.append((url, params)), {"releases": [
+    rel("https://music.youtube.com/playlist?list=OLAK5uy_lnweRNCgBTHU2Wm-w6zlJX0hELCYSlZ2Y"),
+    rel("https://www.youtube.com/playlist?list=OLAK5uy_lnweRNCgBTHU2Wm-w6zlJX0hELCYSlZ2Y", "https://open.spotify.com/album/x"),
+    rel("https://music.youtube.com/playlist?list=OLAK5uy_ngCC67DwMYcbMLUBR_QBBvURsEwLllpFY"),
+    rel("https://www.youtube.com/playlist?list=PLsomeoneelse12345")]})[1]
+check("listen: MusicBrainz's YouTube Music album most of its releases link to", mb_ytm_real("g1") == "OLAK5uy_lnweRNCgBTHU2Wm-w6zlJX0hELCYSlZ2Y"
+      and sent[0][0] == "https://musicbrainz.org/ws/2/release" and sent[0][1]["release-group"] == "g1", sent)
+L.fetch = lambda *a, **k: {"releases": [rel("https://www.youtube.com/playlist?list=PLsomeoneelse12345")]}
+check("listen: none from MusicBrainz, no link", mb_ytm_real("g1") is None)
 L.fetch = real_fetch
 called = []
 L.deezer = lambda r: called.append(r["title"])
-YTM["Aja"] = "OLAK5uy_aja"
+YTM["g-aja"] = "OLAK5uy_aja1234567890"
+L.mb_group = lambda r: {"id": "g-aja"} if r["title"] == "Aja" else None
 work = tempfile.mkdtemp()
 full = {**aja, "coverAsset": "c", "runtime": 40, "aboutAt": "2026-10-01", "aboutV": 3, "lookTries": 3, "lookV": L.LOOKUP_V}
 old = {**aja, "title": "Rumors", "needsEnrich": True, "relook": True, "listen": {"ytm": "OLAK5uy_old"}, "listenAt": "2026-11-01"}
@@ -311,7 +311,7 @@ with contextlib.redirect_stdout(io.StringIO()):
     L.fetch_group(work, 0, p, set())
     L.save(work, 0)
 d = {rid: json.load(open(os.path.join(work, "g0", "facts", f"records_{rid}.json"))) for rid in ("only", "old")}
-check("listen: a record that only wants its links gets them and nothing else", d["only"]["listen"] == {"ytm": "OLAK5uy_aja"}
+check("listen: a record that only wants its links gets them and nothing else", d["only"]["listen"] == {"ytm": "OLAK5uy_aja1234567890"}
       and d["only"]["listenAt"] and set(d["only"]) == {"listen", "listenAt"} and "Aja" not in called, (d["only"], called))
 check("listen: a retitled record that finds none loses the old album's", d["old"]["listen"] == L.DEL and d["old"]["listenAt"], d["old"])
 
