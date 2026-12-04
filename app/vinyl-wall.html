@@ -1273,6 +1273,7 @@ var RELOOK_ABOUT = {
 	aboutV: 0
 };
 var lookingUp = (r) => !r.example && !r.deleted && (!!r.needsEnrich || aboutPending(r));
+var listenPending = (r, now = Date.now()) => !r.deleted && !r.example && !!r.title && !!r.artist && (!r.listenAt || !!r.relook) && now - Number(r.listenTriedAt || 0) >= WAITS[Math.min(Number(r.listenTries || 0), WAITS.length - 1)];
 function pendingParts(records, s, fresh, now = Date.now()) {
 	const dz = s.discogs || {};
 	const live = records.filter((r) => !r.deleted && !r.example);
@@ -1281,6 +1282,8 @@ function pendingParts(records, s, fresh, now = Date.now()) {
 	if (dz.importRequested) w.push("import from Discogs (Part D): settings/site discogs.importRequested is true");
 	const look = live.filter((r) => r.needsEnrich || !fresh && (!(r.coverAsset || r.coverBlocked) || !r.runtime) && lookDue(r, now) || aboutPending(r, now)).length;
 	if (look) w.push(`look up covers, details and album info (Part L) for ${look} record${look > 1 ? "s" : ""}`);
+	const listen = live.filter((r) => listenPending(r, now)).length;
+	if (listen) w.push(`find Listen on links (Part L) for ${listen} record${listen > 1 ? "s" : ""}`);
 	const sync = records.filter((r) => !r.example && (r.deleted || kindOf$1(r) !== "stream" && (r.needsSync || !r.discogsSync))).length;
 	if (now - (s.update?.checkedMs || 0) > 864e5) w.push("check for a newer release (Part E)");
 	if (sync && dz.status === "ok") w.push(`sync ${sync} record${sync > 1 ? "s" : ""} to Discogs (Part C)`);
@@ -1763,7 +1766,7 @@ function RuntimeProvider({ claude, children }) {
 				localStorage.setItem(k, String(Date.now()));
 			} catch {}
 		};
-		if (records.some((r) => !r.deleted && !r.example && aboutPending(r)) && since("vw-lookup") >= 18e5) {
+		if (records.some((r) => !r.deleted && !r.example && aboutPending(r) || listenPending(r)) && since("vw-lookup") >= 18e5) {
 			mark("vw-lookup");
 			fireTask();
 			return;

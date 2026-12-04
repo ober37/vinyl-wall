@@ -10,7 +10,7 @@ import { isPlay, type Note, type Rec } from './model/record'
 import { shopsOf } from './model/shops'
 import { sightingsOf } from './model/sightings'
 import { siteOf } from './model/site'
-import { pendingParts } from './model/task'
+import { listenPending, pendingParts } from './model/task'
 import { fakeClaude } from './runtime/fake'
 import { RuntimeProvider } from './runtime/runtime'
 
@@ -33,6 +33,10 @@ describe.each(walls.map((w) => [w.release, w] as const))('a wall saved by %s', (
   const site = wall.settings.site
   const recs = Object.entries(wall.records).map(([id, r]) => ({ ...r, id }) as Rec)
   const live = recs.filter((r) => !r.deleted)
+  // a wall from before Listen on (#213) has no links yet, so it starts the task once for them (#226); this is the wall as
+  // that run leaves it, every record with its links looked up
+  const linked: Docs = Object.fromEntries(Object.entries(wall.records).map(([id, r]) => [id, { listenAt: '2026-12-01', ...r }]))
+  const linkedRecs = Object.entries(linked).map(([id, r]) => ({ ...r, id }) as Rec)
 
   it('reads its settings and records as that release meant them', () => {
     expect(siteOf(site).title).toBe(wall.expect.title)
@@ -45,7 +49,10 @@ describe.each(walls.map((w) => [w.release, w] as const))('a wall saved by %s', (
   })
 
   it("doesn't keep asking for the background task", () => {
-    expect(pendingParts(recs, site, true, wall.savedMs)).toEqual([])
+    // only the Listen on links can be waiting, and only before the run that finds them
+    expect(pendingParts(recs, site, true, wall.savedMs).filter((p) => !p.startsWith('find Listen on links'))).toEqual([])
+    expect(pendingParts(recs, site, true, wall.savedMs).length).toBe(recs.some((r) => listenPending(r, wall.savedMs)) ? 1 : 0)
+    expect(pendingParts(linkedRecs, site, true, wall.savedMs)).toEqual([])
   })
 
   it('opens, and every record shows each tab, writing nothing and starting nothing', async () => {
@@ -53,7 +60,7 @@ describe.each(walls.map((w) => [w.release, w] as const))('a wall saved by %s', (
     for (const k of ['setups', 'gear', 'artists'] as const) if (wall[k]) collections[k] = wall[k]
     // the page's own start clocks (localStorage) from another wall would hide a start
     localStorage.clear()
-    const fake = fakeClaude({ records: wall.records, docs: { 'settings/site': site }, collections })
+    const fake = fakeClaude({ records: linked, docs: { 'settings/site': site }, collections })
     const user = userEvent.setup()
     render(
       <RuntimeProvider claude={fake.claude}>
