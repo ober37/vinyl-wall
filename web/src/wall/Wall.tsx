@@ -320,28 +320,6 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                   ))}
                 </ToggleGroup>
               )}
-              {/* the lists (#215): each shows every record on it, whatever its status. On phones they keep to one row that
-                  scrolls sideways, so a few lists don't push the records down the screen; a long name ends in "…" */}
-              {wallLists.length > 0 && (
-                <ToggleGroup
-                  multiple
-                  aria-label="Lists"
-                  value={listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x)}
-                  onValueChange={(v) => setListPick(v as string[])}
-                  className="gap-1.5 max-sm:w-full max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:py-0.5 sm:flex-wrap"
-                >
-                  {wallLists.map((l) => (
-                    <Toggle key={l.name} value={l.name} data-slot="list-chip" className={sideChip + ' shrink-0'}>
-                      <ListIcon />
-                      <b className="text-ink font-medium">{l.n}</b>
-                      <span className="max-w-40 truncate">
-                        <span className="sr-only"> on </span>
-                        {l.name}
-                      </span>
-                    </Toggle>
-                  ))}
-                </ToggleGroup>
-              )}
               {seenN > 0 && (
                 <Tip label={`${seenN} wanted record${seenN === 1 ? '' : 's'} seen in a shop in the last ${RECENT_DAYS} days`} narrow>
                   <Toggle
@@ -371,6 +349,28 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                     <span className="sr-only"> record{syncingN === 1 ? '' : 's'}</span> syncing
                   </span>
                 </Toggle>
+              )}
+              {/* the lists (#215): each shows every record on it, whatever its status. They start a row of their own under
+                  the other chips and wrap onto more rows as they fill it; a long name ends in "…" */}
+              {wallLists.length > 0 && (
+                <ToggleGroup
+                  multiple
+                  aria-label="Lists"
+                  value={listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x)}
+                  onValueChange={(v) => setListPick(v as string[])}
+                  className="w-full flex-wrap gap-1.5"
+                >
+                  {wallLists.map((l) => (
+                    <Toggle key={l.name} value={l.name} data-slot="list-chip" className={sideChip + ' max-w-full'}>
+                      <ListIcon />
+                      <b className="text-ink font-medium">{l.n}</b>
+                      <span className="max-w-40 truncate">
+                        <span className="sr-only"> on </span>
+                        {l.name}
+                      </span>
+                    </Toggle>
+                  ))}
+                </ToggleGroup>
               )}
             </div>
             {searching && (
