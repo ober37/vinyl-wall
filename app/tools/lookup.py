@@ -564,32 +564,42 @@ def itunes(rec):
 
 
 # A YouTube Music album is an OLAK5uy_ playlist. YouTube leaves albums out of search from cloud servers, so the ids come
-# only from sources that hold them: Wikidata (P4300), else a MusicBrainz release of the album that links one
+# only from sources that hold them: Wikidata (P4300), else a MusicBrainz release of the album that links one. Spotify's
+# album the same way: Wikidata (P2205), else MusicBrainz (#227)
 YTM_ALBUM = re.compile(r"^OLAK5uy_[A-Za-z0-9_-]{10,60}$")
 SPOTIFY_ID = re.compile(r"^[A-Za-z0-9]{22}$")
 
 
-def mb_ytm(gid):
-    """The YouTube Music album most of the release group's releases link to, or None."""
+def mb_listen(gid):
+    """{ytm, spotify}: the YouTube Music album and the Spotify album most of the release group's releases link to (#227).
+    Only album links: an OLAK5uy_ playlist, and open.spotify.com/album/<id>, never a prerelease, track or playlist."""
     j = fetch("https://musicbrainz.org/ws/2/release", {"release-group": gid, "inc": "url-rels", "limit": 100, "fmt": "json"}) or {}
-    seen = {}
+    seen = {"ytm": {}, "spotify": {}}
     for rel in j.get("releases") or []:
         for x in rel.get("relations") or []:
-            m = re.search(r"[?&]list=(OLAK5uy_[A-Za-z0-9_-]+)", (x.get("url") or {}).get("resource") or "")
+            u = (x.get("url") or {}).get("resource") or ""
+            m = re.search(r"[?&]list=(OLAK5uy_[A-Za-z0-9_-]+)", u)
             if m and YTM_ALBUM.match(m.group(1)):
-                seen[m.group(1)] = seen.get(m.group(1), 0) + 1
-    return max(seen, key=seen.get) if seen else None
+                seen["ytm"][m.group(1)] = seen["ytm"].get(m.group(1), 0) + 1
+            m = re.match(r"https?://open\.spotify\.com/album/([A-Za-z0-9]{22})(?:[?#].*)?$", u)
+            if m:
+                seen["spotify"][m.group(1)] = seen["spotify"].get(m.group(1), 0) + 1
+    return {k: max(v, key=v.get) for k, v in seen.items() if v}
 
 
 def wd_ytm(e):
     return next((v for v in claims(e, "P4300") if isinstance(v, str) and YTM_ALBUM.match(v)), None)
 
 
-def listen_links(e, ytm):
-    """{ytm, spotify}: Wikidata's YouTube Music album, else MusicBrainz's (ytm), never another kind of playlist; and
-    Wikidata's Spotify album."""
-    sp = [v for v in claims(e, "P2205") if isinstance(v, str) and SPOTIFY_ID.match(v)]
-    out = {"ytm": wd_ytm(e) or (ytm if ytm and YTM_ALBUM.match(ytm) else None), "spotify": sp[0] if sp else None}
+def wd_spotify(e):
+    return next((v for v in claims(e, "P2205") if isinstance(v, str) and SPOTIFY_ID.match(v)), None)
+
+
+def listen_links(e, mb):
+    """{ytm, spotify}: Wikidata's albums, else MusicBrainz's (mb, from mb_listen); never another kind of playlist."""
+    mb = mb or {}
+    out = {"ytm": wd_ytm(e) or (mb.get("ytm") if YTM_ALBUM.match(mb.get("ytm") or "") else None),
+           "spotify": wd_spotify(e) or (mb.get("spotify") if SPOTIFY_ID.match(mb.get("spotify") or "") else None)}
     return {k: v for k, v in out.items() if v}
 
 
@@ -725,9 +735,13 @@ def needs_f(r):
         or ((r.get("aboutV") or 0) < 3 and not ab.get("summary"))  # once more for albums with no article of their own (#32)
 
 
-def needs_l(r):
-    """Listen on links (#213): looked up once, and again when the title or artist changed."""
-    return not r.get("deleted") and not r.get("example") and (not r.get("listenAt") or bool(r.get("relook")))
+def needs_l(r, now_ms=None):
+    """Listen on links (#213): looked up once, and again when the title or artist changed. A lookup Wikimedia failed on
+    waits a day, then a week, before the next try (#226); the third miss stops with no links."""
+    if r.get("deleted") or r.get("example") or (r.get("listenAt") and not r.get("relook")):
+        return False
+    n = min(r.get("listenTries") or 0, len(WAITS) - 1)
+    return now_ms is None or now_ms - (r.get("listenTriedAt") or 0) >= WAITS[n]
 
 
 def plan(records_dir, artists_dir, versions_path, work, earlier=None):
@@ -736,13 +750,14 @@ def plan(records_dir, artists_dir, versions_path, work, earlier=None):
     tried = set(e["records"]) | set(e["later"])  # the second plan leaves the records the first left for the next run
     now_ms = int(time.time() * 1000)
     full = {rid for rid, r in recs.items() if (needs_a(r) or needs_f(r)) and due(r, now_ms)}
-    todo = [rid for rid, r in recs.items() if rid not in tried and r.get("title") and r.get("artist") and (rid in full or needs_l(r))]
+    todo = [rid for rid, r in recs.items() if rid not in tried and r.get("title") and r.get("artist") and (rid in full or needs_l(r, now_ms))]
     # newest first: a fresh add goes first; records that only want their Listen on links after the rest
     todo.sort(key=lambda rid: (rid not in full, -(recs[rid].get("added") or 0), recs[rid].get("title") or ""))
     todo, rest = todo[:MAX_RECORDS], todo[MAX_RECORDS:]
     later = len(rest)
     # how many of those still wait (not just short of a cover a lookup couldn't find): the page starts the next run for them
-    left = e["left"] + sum(1 for rid in rest if recs[rid].get("needsEnrich") or needs_f(recs[rid]))
+    # (and records that only want their Listen on links, so a wall updated to Listen on gets them all, 60 a run) (#226)
+    left = e["left"] + sum(1 for rid in rest if recs[rid].get("needsEnrich") or needs_f(recs[rid]) or needs_l(recs[rid], now_ms))
     groups = [todo[:FIRST]] + chunks(todo[FIRST:], GROUP) if todo else []
     os.makedirs(work, exist_ok=True)
     _stamp(work, "plan")
@@ -876,17 +891,18 @@ def fetch_group(work, g, p, done):
         hit = album_section(pages.get(at), recs[rid]["title"])
         if hit:
             via[rid] = (*hit, label(artist_q[rid]) or bare_title(at), at)
-    # MusicBrainz, for the albums Wikidata has no YouTube Music album for (a thin record only through Wikidata)
-    def ytm(rid):
+    # MusicBrainz, for the albums Wikidata has no YouTube Music or Spotify album for (a thin record only through Wikidata)
+    def mb_links(rid):
         try:
             gid = mbr.get(rid, {}).get("gid") or (mb_group(recs[rid]) or {}).get("id")
-            return rid, mb_ytm(gid) if gid else None
+            return rid, mb_listen(gid) if gid else None
         except Exception:
             stats["errors"] += 1
             return rid, None
-    ask = [rid for rid in Lk if not thin(recs[rid]) and not wd_ytm(ENT.get(album_q.get(rid)) or {})]
+    ask = [rid for rid in Lk if not thin(recs[rid])
+           and not (wd_ytm(ENT.get(album_q.get(rid)) or {}) and wd_spotify(ENT.get(album_q.get(rid)) or {}))]
     with ThreadPoolExecutor(2) as ex:
-        ytm_found = dict(ex.map(ytm, ask))
+        mb_found = dict(ex.map(mb_links, ask))
     t_wiki = time.time()
 
     found, artists, covers = {}, {}, {}
@@ -897,7 +913,7 @@ def fetch_group(work, g, p, done):
         dz, it, dg = s.get("deezer") or {}, s.get("itunes") or {}, s["discogs"]
         f = {"needA": rid in A, "needF": rid in F, "fill": {}, "coverUrl": None}
         if rid in Lk:
-            f["needL"], f["listen"] = True, listen_links(e, ytm_found.get(rid))
+            f["needL"], f["listen"] = True, listen_links(e, mb_found.get(rid))
 
         if rid in A:
             f["fill"] = facts(r, e, dz, it, dg, m.get("year"))
@@ -1214,12 +1230,17 @@ def save(work, g, *pairs):
                 d["artistRef"] = f["artistKey"]
             if not f["summarise"] and not f["retry"]:  # nothing to write: done now; a rate-limited miss waits for the next run
                 d["aboutAt"], d["aboutV"] = today, 3
-        if f.get("needL") and not f.get("listenRetry"):  # the old album's links go when a retitled one finds none
+        if f.get("needL") and f.get("listenRetry") and (r.get("listenTries") or 0) < len(WAITS) - 1:
+            # Wikimedia failed: looked up again after a wait, a day then a week (#226)
+            d["listenTries"], d["listenTriedAt"] = (r.get("listenTries") or 0) + 1, int(time.time() * 1000)
+        elif f.get("needL"):  # the old album's links go when a retitled one finds none
             if f.get("listen"):
                 d["listen"] = f["listen"]
             elif "listen" in r:
                 d["listen"] = DEL
             d["listenAt"] = today
+            if "listenTries" in r:
+                d["listenTries"], d["listenTriedAt"] = DEL, DEL
         # still short of a cover or runtime, or rate-limited: one more try counted; resolved: the count goes
         if (f["needA"] and not ((has_cover(r) or d.get("coverAsset")) and (r.get("runtime") or d.get("runtime")))) \
                 or f["retry"]:

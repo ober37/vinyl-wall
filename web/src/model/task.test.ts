@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Rec } from './record'
-import { aboutPending, lookDue, LOOKUP_V, newer, pendingParts, pendingWork, runActive, updateAsk } from './task'
+import { aboutPending, listenPending, lookDue, LOOKUP_V, newer, pendingParts, pendingWork, runActive, updateAsk } from './task'
 
 const done: Rec = { id: 'a', coverAsset: 'x', runtime: 40, aboutAt: 1, aboutV: 3, about: { summary: 's' }, discogsSync: {} }
 const now = 1_800_000_000_000
@@ -63,6 +63,26 @@ describe('what the background task is started with', () => {
     expect(pendingParts([miss(1, 2 * DAY)], s, false, now)).toHaveLength(1)
     expect(aboutPending({ ...miss(3, 0), aboutAt: '' }, now)).toBe(false)
     expect(aboutPending({ ...miss(1, 2 * DAY), aboutAt: '' }, now)).toBe(true)
+  })
+  it('counts records still to get their Listen on links, and waits after a lookup that failed (#226)', () => {
+    const DAY = 86400000
+    const s = { update: { checkedMs: now } }
+    const old: Rec = { ...done, title: 'Ten', artist: 'Pearl Jam' }
+    expect(pendingParts([old, { ...old, id: 'b' }], s, true, now)).toEqual(['find Listen on links (Part L) for 2 records'])
+    expect(pendingWork([old], s)).toContain('find Listen on links (Part L) for 1 record.')
+    expect(listenPending({ ...old, listenAt: '2026-12-01' }, now)).toBe(false)
+    expect(listenPending({ ...old, listenAt: '2026-12-01', relook: true }, now)).toBe(true)
+    // lookup.py skips records with no title or artist, and deleted or example ones
+    expect(listenPending({ ...old, title: '' }, now)).toBe(false)
+    expect(listenPending({ ...old, deleted: true }, now)).toBe(false)
+    expect(listenPending({ ...old, example: true }, now)).toBe(false)
+    // a lookup Wikimedia failed on waits a day, then a week, so a wall that can't reach it doesn't start run after run
+    const miss = (n: number, ago: number): Rec => ({ ...old, listenTries: n, listenTriedAt: now - ago })
+    expect(listenPending(miss(1, DAY - 1), now)).toBe(false)
+    expect(listenPending(miss(1, DAY), now)).toBe(true)
+    expect(listenPending(miss(2, 7 * DAY - 1), now)).toBe(false)
+    expect(listenPending(miss(2, 7 * DAY), now)).toBe(true)
+    expect(pendingParts([miss(1, 0)], s, true, now)).toEqual([])
   })
   it('says to run everything when nothing specific waits', () => {
     expect(pendingWork([done], { update: { checkedMs: Date.now() } })).toBe(

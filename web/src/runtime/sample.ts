@@ -6,9 +6,13 @@ const day = (n: number) => {
   return new Date(t.getTime() - t.getTimezoneOffset() * 6e4).toISOString().slice(0, 10)
 }
 
+// as the background task leaves them: each record's Listen on links already looked up (#213, #226)
+const linked = (rs: Record<string, Record<string, unknown>>): Record<string, Record<string, unknown>> =>
+  Object.fromEntries(Object.entries(rs).map(([id, r]) => [id, { listenAt: '2026-01-01', ...r }])) as Record<string, Record<string, unknown>>
+
 export const sample = () => ({
   docs: { 'settings/site': {} } as Record<string, Record<string, unknown>>,
-  records: {
+  records: linked({
     r1: {
       title: 'Kind of Blue', artist: 'Miles Davis', year: '1959', label: 'Columbia', status: 'own', runtime: 46,
       why: 'The record that taught me to sit still and listen.',
@@ -53,7 +57,7 @@ export const sample = () => ({
         },
       ],
     },
-  } as Record<string, Record<string, unknown>>,
+  }),
 })
 
 // sample equipment for `npm run dev` with ?gear (two setups, shared headphones, a retired stylus)

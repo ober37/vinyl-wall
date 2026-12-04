@@ -189,8 +189,8 @@ L.mb_tracks = lambda gid: {"tracks": [{"pos": "A1", "title": "x"}], "tracksSourc
 L.mb_wikidata, L.pick_albums, L.extracts, L.full_texts = (lambda gid: None), (lambda recs: {}), (lambda *a, **k: {}), (lambda *a, **k: {})
 L.pick_artists = lambda want, failed: {rid: "Q900" for rid in want}
 L.get_cover = lambda url, dst: dst
-YTM, mb_ytm_real = {}, L.mb_ytm
-L.mb_ytm = lambda gid: YTM.get(gid)
+MBL, mb_listen_real = {}, L.mb_listen
+L.mb_listen = lambda gid: MBL.get(gid)
 thins = {"t": {"title": "Test", "artist": "Test"}, "u": {"title": "Untitled", "artist": "Unknown"},
          "m": {"title": "Mahjong", "artist": "ASAVA"}, "a": aja}
 work = tempfile.mkdtemp()
@@ -281,10 +281,14 @@ wde = lambda yt=(), sp=(): {"claims": {"P4300": [{"rank": "normal", "mainsnak": 
                                        "P2205": [{"rank": "normal", "mainsnak": {"datavalue": {"value": v}}} for v in sp]}}
 SP = "0ETFjACtuP2ADo6LFhL6HN"
 check("listen: Wikidata's YouTube Music album first, then MusicBrainz's, never another kind of playlist",
-      L.listen_links(wde(["PLx1234567890", "OLAK5uy_wd1234567890"], [SP]), "OLAK5uy_mb1234567890") == {"ytm": "OLAK5uy_wd1234567890", "spotify": SP}
-      and L.listen_links(wde(["PLx1234567890"]), "OLAK5uy_mb1234567890") == {"ytm": "OLAK5uy_mb1234567890"}
+      L.listen_links(wde(["PLx1234567890", "OLAK5uy_wd1234567890"], [SP]), {"ytm": "OLAK5uy_mb1234567890"}) == {"ytm": "OLAK5uy_wd1234567890", "spotify": SP}
+      and L.listen_links(wde(["PLx1234567890"]), {"ytm": "OLAK5uy_mb1234567890"}) == {"ytm": "OLAK5uy_mb1234567890"}
       and L.listen_links(wde(["PLx1234567890"]), None) == {})
-check("listen: an id that isn't one is dropped", L.listen_links(wde(["../x"], ["short"]), "PLnope") == {})
+SP2 = "5B4PYA7wNN4WdEXdIJu58a"
+check("listen: Wikidata's Spotify album first, then MusicBrainz's (#227)",
+      L.listen_links(wde([], [SP]), {"spotify": SP2}) == {"spotify": SP}
+      and L.listen_links(wde(), {"spotify": SP2}) == {"spotify": SP2})
+check("listen: an id that isn't one is dropped", L.listen_links(wde(["../x"], ["short"]), {"ytm": "PLnope", "spotify": "short"}) == {})
 rel = lambda *urls: {"relations": [{"url": {"resource": u}} for u in urls]}
 real_fetch, sent = L.fetch, []
 L.fetch = lambda url, params=None, **k: (sent.append((url, params)), {"releases": [
@@ -292,14 +296,21 @@ L.fetch = lambda url, params=None, **k: (sent.append((url, params)), {"releases"
     rel("https://www.youtube.com/playlist?list=OLAK5uy_lnweRNCgBTHU2Wm-w6zlJX0hELCYSlZ2Y", "https://open.spotify.com/album/x"),
     rel("https://music.youtube.com/playlist?list=OLAK5uy_ngCC67DwMYcbMLUBR_QBBvURsEwLllpFY"),
     rel("https://www.youtube.com/playlist?list=PLsomeoneelse12345")]})[1]
-check("listen: MusicBrainz's YouTube Music album most of its releases link to", mb_ytm_real("g1") == "OLAK5uy_lnweRNCgBTHU2Wm-w6zlJX0hELCYSlZ2Y"
+check("listen: MusicBrainz's YouTube Music album most of its releases link to", mb_listen_real("g1") == {"ytm": "OLAK5uy_lnweRNCgBTHU2Wm-w6zlJX0hELCYSlZ2Y"}
       and sent[0][0] == "https://musicbrainz.org/ws/2/release" and sent[0][1]["release-group"] == "g1", sent)
 L.fetch = lambda *a, **k: {"releases": [rel("https://www.youtube.com/playlist?list=PLsomeoneelse12345")]}
-check("listen: none from MusicBrainz, no link", mb_ytm_real("g1") is None)
+check("listen: none from MusicBrainz, no link", mb_listen_real("g1") == {})
+L.fetch = lambda *a, **k: {"releases": [
+    rel("https://open.spotify.com/album/5B4PYA7wNN4WdEXdIJu58a"), rel("https://open.spotify.com/album/5B4PYA7wNN4WdEXdIJu58a?si=x"),
+    rel("https://open.spotify.com/album/6a5n1Frj3nxGcyTqT1xfrg"), rel("https://open.spotify.com/prerelease/3KkeoH05xH2ThaO1obI3ox"),
+    rel("https://open.spotify.com/track/3KkeoH05xH2ThaO1obI3ox"), rel("https://open.spotify.com/playlist/3KkeoH05xH2ThaO1obI3ox")]}
+check("listen: MusicBrainz's Spotify album most of its releases link to (#227)", mb_listen_real("g1") == {"spotify": "5B4PYA7wNN4WdEXdIJu58a"})
+L.fetch = lambda *a, **k: {"releases": [rel("https://open.spotify.com/prerelease/3KkeoH05xH2ThaO1obI3ox", "https://open.spotify.com/track/3KkeoH05xH2ThaO1obI3ox")]}
+check("listen: a prerelease or track link is never an album (#227)", mb_listen_real("g1") == {})
 L.fetch = real_fetch
 called = []
 L.deezer = lambda r: called.append(r["title"])
-YTM["g-aja"] = "OLAK5uy_aja1234567890"
+MBL["g-aja"] = {"ytm": "OLAK5uy_aja1234567890"}
 L.mb_group = lambda r: {"id": "g-aja"} if r["title"] == "Aja" else None
 work = tempfile.mkdtemp()
 full = {**aja, "coverAsset": "c", "runtime": 40, "aboutAt": "2026-10-01", "aboutV": 3, "lookTries": 3, "lookV": L.LOOKUP_V}
@@ -314,6 +325,40 @@ d = {rid: json.load(open(os.path.join(work, "g0", "facts", f"records_{rid}.json"
 check("listen: a record that only wants its links gets them and nothing else", d["only"]["listen"] == {"ytm": "OLAK5uy_aja1234567890"}
       and d["only"]["listenAt"] and set(d["only"]) == {"listen", "listenAt"} and "Aja" not in called, (d["only"], called))
 check("listen: a retitled record that finds none loses the old album's", d["old"]["listen"] == L.DEL and d["old"]["listenAt"], d["old"])
+
+# a links lookup Wikimedia failed on waits a day, then a week; the third miss stops with no links (#226)
+lmiss = lambda n, ago: {"title": "a", "artist": "x", "listenTries": n, "listenTriedAt": now - ago}
+check("listen retries: never tried is due", L.needs_l({"title": "a"}, now))
+check("listen retries: a miss waits a day", not L.needs_l(lmiss(1, DAY - 1), now) and L.needs_l(lmiss(1, DAY), now))
+check("listen retries: a second miss waits a week", not L.needs_l(lmiss(2, 6 * DAY), now) and L.needs_l(lmiss(2, 7 * DAY), now))
+work = tempfile.mkdtemp()
+recs = {"first": {"title": "a", "artist": "x"}, "third": {"title": "b", "artist": "x", "listenTries": 2, "listenTriedAt": 1},
+        "back": {"title": "c", "artist": "x", "listenTries": 1, "listenTriedAt": 1}}
+lf = lambda retry, listen=None: {"needA": False, "needF": False, "fill": {}, "coverUrl": None, "summarise": False, "retry": False,
+                                 "needL": True, "listen": listen, "listenRetry": retry}
+json.dump({"groups": [list(recs)], "later": [], "left": 0, "artists": {},
+           "records": {rid: {"data": r, "version": 1} for rid, r in recs.items()}}, open(os.path.join(work, "plan.json"), "w"))
+os.makedirs(os.path.join(work, "g0"))
+json.dump({"found": {"first": lf(True), "third": lf(True), "back": lf(False, {"spotify": SP})}, "artists": {}},
+          open(os.path.join(work, "g0", "found.json"), "w"))
+with contextlib.redirect_stdout(io.StringIO()):
+    L.save(work, 0)
+d = {rid: json.load(open(os.path.join(work, "g0", "facts", f"records_{rid}.json"))) for rid in recs}
+check("listen retries: a miss is counted, not marked done", d["first"]["listenTries"] == 1 and d["first"]["listenTriedAt"] > 0
+      and "listenAt" not in d["first"], d["first"])
+check("listen retries: the third miss stops it", d["third"]["listenAt"] and "listen" not in d["third"], d["third"])
+check("listen retries: found clears the count", d["back"]["listen"] == {"spotify": SP} and d["back"]["listenTries"] == L.DEL
+      and d["back"]["listenTriedAt"] == L.DEL, d["back"])
+db = tempfile.mkdtemp()
+for i in range(L.MAX_RECORDS + 3):
+    json.dump({"title": f"t{i}", "artist": "x", "coverAsset": "c", "runtime": 40, "aboutAt": "2026-10-01", "aboutV": 3},
+              open(os.path.join(db, f"r{i}.json"), "w"))
+json.dump({"records": {}, "artists": {}}, open(os.path.join(db, "v.json"), "w"))
+with contextlib.redirect_stdout(io.StringIO()):
+    L.plan(db, os.path.join(db, "none"), os.path.join(db, "v.json"), os.path.join(db, "work"))
+pj = json.load(open(os.path.join(db, "work", "plan.json")))
+check("listen: records past a run's cap that only want their links count as left, so the page starts the next run (#226)",
+      len(pj["records"]) == L.MAX_RECORDS and pj["left"] == 3, (len(pj["records"]), pj["left"]))
 
 # --- fetch targets (#188): cover links only to public https hosts, redirects stay on them and drop the Discogs token
 # when they change host, responses over MAX_BODY are dropped, and coverHint only from Discogs' image hosts

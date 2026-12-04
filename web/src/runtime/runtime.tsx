@@ -5,7 +5,7 @@ import { withSync } from '../model/edit'
 import type { Gear, Setup } from '../model/gear'
 import { kindOf, type Rec } from '../model/record'
 import { siteOf, type Site } from '../model/site'
-import { aboutPending, pendingParts, pendingWork, runActive, runEnds, syncing, type Settings } from '../model/task'
+import { aboutPending, listenPending, pendingParts, pendingWork, runActive, runEnds, syncing, type Settings } from '../model/task'
 
 type Db = ClaudeCapabilityMap['db']
 type Mcp = ClaudeCapabilityMap['mcp']
@@ -324,7 +324,8 @@ export function RuntimeProvider({ claude, children }: { claude: Window['claude']
         // not remembered
       }
     }
-    if (records.some((r) => !r.deleted && !r.example && aboutPending(r)) && since('vw-lookup') >= 30 * 60000) {
+    // and records still to get their Listen on links, as after an update to Listen on (#226)
+    if (records.some((r) => (!r.deleted && !r.example && aboutPending(r)) || listenPending(r)) && since('vw-lookup') >= 30 * 60000) {
       mark('vw-lookup')
       return void fireTask()
     }
