@@ -1,7 +1,7 @@
 // The wall's filter (the counts under the title) and search, as in app/vinyl-wall.html
 import { kindOf, wallOrder, type Rec } from './record'
 import { moreOwned } from './owned'
-import { listsOf, onList } from './lists'
+import { allLists, listKey, listsOf, onList } from './lists'
 
 export const FKEYS = ['own', 'ord', 'p1', 'p2', 'p3', 'str'] as const
 export type FKey = (typeof FKEYS)[number]
@@ -53,4 +53,10 @@ export function shownList(records: Rec[], filter: FKey[], query: string, only?: 
       (r) => (on.length ? on.includes(fkey(r)) : L.length > 0 || w.length > 0 || fkey(r) !== 'str') && listed(r) && (!only || only(r)) && (!w.length || matches(r, w)),
     ),
   }
+}
+
+// the lists a search could save to the wall (#230): unsaved ones whose name holds the whole search, at most three
+export function listsToSave(records: Rec[], query: string, saved: string[]) {
+  const t = fold(query.trim())
+  return t ? allLists(records).filter((l) => !saved.includes(listKey(l.name)) && fold(l.name).includes(t)).slice(0, 3) : []
 }

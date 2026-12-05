@@ -2,15 +2,16 @@ import { useState } from 'react'
 import { Button } from '@appica/ui-react/button'
 import { Fieldset, FieldsetLegend } from '@appica/ui-react/fieldset'
 import { Input } from '@appica/ui-react/input'
-import { allLists, LIST_MAX, listName, onList, removeListPatch, renameListPatch } from '../model/lists'
+import { allLists, LIST_MAX, listName, onList, removeListPatch, renameListPatch, renameSaved, savedLists, unsaveList } from '../model/lists'
 import type { Rec } from '../model/record'
 import { useRuntime } from '../runtime/runtime'
 import { Confirm } from '../sheet/Confirm'
 
 // Settings' lists (#215): each with how many records are on it, to rename or delete. A list is only its name on its records,
-// so both write each of them; deleting takes the name off and never removes a record
+// so both write each of them; deleting takes the name off and never removes a record. A saved list (#230) stays saved when
+// renamed, and stops being saved when deleted
 export function ListsSection() {
-  const { records, mutate } = useRuntime()
+  const { records, mutate, settings, saveSettings } = useRuntime()
   const lists = allLists(records)
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
@@ -29,7 +30,10 @@ export function ListsSection() {
   const rename = (from: string) => {
     const to = listName(draft)
     setEditing(null)
-    if (to && to !== from) each(from, (latest) => renameListPatch(latest, from, to), `Renamed to ${to}.`)
+    if (!to || to === from) return
+    const saved = savedLists(settings)
+    if (saved.includes(from.toLowerCase())) saveSettings({ savedLists: renameSaved(saved, from, to) })
+    each(from, (latest) => renameListPatch(latest, from, to), `Renamed to ${to}.`)
   }
 
   return (
@@ -93,6 +97,8 @@ export function ListsSection() {
         yes="Delete list"
         onYes={() => {
           const name = deleting!
+          const saved = savedLists(settings)
+          if (saved.includes(name.toLowerCase())) saveSettings({ savedLists: unsaveList(saved, name) })
           each(name, (latest) => removeListPatch(latest, name), `Deleted ${name}. Its records are still on the wall.`)
         }}
         onClose={() => setDeleting(null)}

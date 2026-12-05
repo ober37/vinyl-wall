@@ -5,8 +5,8 @@ import { Input } from '@appica/ui-react/input'
 import { Toggle } from '@appica/ui-react/toggle'
 import { ROUND, Tip, TipGroup } from './Tip'
 import { ToggleGroup } from '@appica/ui-react/toggle-group'
-import { FKEYS, FLABEL, shownList, type FKey } from '../model/filter'
-import { allLists } from '../model/lists'
+import { FKEYS, FLABEL, listsToSave, shownList, type FKey } from '../model/filter'
+import { allLists, listKey } from '../model/lists'
 import type { Shown } from '../model/share'
 import { hangTag } from '../model/copyOrders'
 import { RECENT_DAYS, recentSighting } from '../model/sightings'
@@ -170,7 +170,7 @@ const Sleeve = memo(function Sleeve({ id, title, artist, meta, cover, hue, tagTe
   )
 })
 
-export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear, welcome }: {
+export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear, welcome, saved = [], onSaveList, onUnsaveList }: {
   records: Rec[]
   title: string
   hang: string
@@ -186,14 +186,19 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
   gear?: React.ReactNode
   // an owner's first visit: shown in place of the empty wall
   welcome?: React.ReactNode
+  // the saved lists' keys (#230): only these get a chip. Editors save one from search and take one off with its ×
+  saved?: string[]
+  onSaveList?: (name: string) => void
+  onUnsaveList?: (name: string) => void
 }) {
   const [filter, setFilter] = useWallFilter()
   const [listPick, setListPick] = useListFilter()
-  const wallLists = allLists(records)
+  const wallLists = allLists(records).filter((l) => saved.includes(listKey(l.name)))
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const q = useDeferredValue(query)
   const searchBtn = useRef<HTMLButtonElement>(null)
+  const toSave = onSaveList && searching ? listsToSave(records, q, saved) : []
   // the syncing chip: for this visit only, and off again once nothing is syncing
   const syncingN = records.filter(busy).length
   const [syncPick, setSyncPick] = useState(false)
@@ -215,7 +220,7 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
     size: 'sm',
     className: 'bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis gap-1.5 px-2.5! font-mono text-[0.8125rem] ring-1',
   })
-  const { n, on, lists: listsOn, list } = shownList(records, filter, searching ? q : '', only, listPick)
+  const { n, on, lists: listsOn, list } = shownList(records, filter, searching ? q : '', only, listPick.filter((x) => saved.includes(listKey(x))))
   // what had focus, so focus that the filter takes off the wall lands on a chip rather than the page
   const focused = useRef<Element | null>(null)
   useEffect(() => {
@@ -365,26 +370,51 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                   <span data-slot="lists-icon" className="text-ink-2 inline-flex px-0.5 sm:hidden">
                     <ListIcon />
                   </span>
-                  {wallLists.map((l) => (
-                    <Toggle
-                      key={l.name}
-                      value={l.name}
-                      data-slot="list-chip"
-                      className={
-                        sideChip +
-                        ' relative max-w-full max-sm:h-7 max-sm:gap-1 max-sm:px-2! max-sm:font-sans max-sm:text-xs! max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1'
-                      }
-                    >
-                      <span className="inline-flex max-sm:hidden">
-                        <ListIcon />
+                  {wallLists.map((l) => {
+                    const chip = (
+                      <Toggle
+                        key={l.name}
+                        value={l.name}
+                        data-slot="list-chip"
+                        className={
+                          sideChip +
+                          ' relative max-w-full max-sm:h-7 max-sm:gap-1 max-sm:px-2! max-sm:font-sans max-sm:text-xs! max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1' +
+                          (onUnsaveList ? ' rounded-e-none bg-transparent pe-1! ring-0' : '')
+                        }
+                      >
+                        <span className="inline-flex max-sm:hidden">
+                          <ListIcon />
+                        </span>
+                        <b className="text-ink font-medium">{l.n}</b>
+                        <span className="max-w-40 truncate max-sm:max-w-28">
+                          <span className="sr-only"> on </span>
+                          {l.name}
+                        </span>
+                      </Toggle>
+                    )
+                    // editors take a saved list off the wall with its × (#230): the list and its records stay, and search
+                    // can save it again. The chip's outline goes round both, and the × reaches above and below it to tap
+                    return !onUnsaveList ? (
+                      chip
+                    ) : (
+                      <span
+                        key={l.name}
+                        className="bg-wall/70 ring-border has-data-pressed:ring-border-emphasis inline-flex max-w-full min-w-0 items-stretch rounded-sm ring-1"
+                      >
+                        {chip}
+                        <button
+                          type="button"
+                          aria-label={`Take ${l.name} off the wall`}
+                          onClick={() => onUnsaveList(l.name)}
+                          className="text-ink-2 hover:text-ink relative inline-flex w-6 shrink-0 items-center justify-center rounded-e-sm after:absolute after:inset-x-0 after:-inset-y-1"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="size-3">
+                            <path d="M6 6l12 12M18 6L6 18" />
+                          </svg>
+                        </button>
                       </span>
-                      <b className="text-ink font-medium">{l.n}</b>
-                      <span className="max-w-40 truncate max-sm:max-w-28">
-                        <span className="sr-only"> on </span>
-                        {l.name}
-                      </span>
-                    </Toggle>
-                  ))}
+                    )
+                  })}
                 </ToggleGroup>
               )}
             </div>
@@ -403,6 +433,17 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                   // Escape or the search button close it (and clear it), so not the browser's own × as well
                   className="flex-1 [&::-webkit-search-cancel-button]:appearance-none"
                 />
+              </div>
+            )}
+            {/* a list the search names can be saved to the wall as a chip (#230), editors only */}
+            {searching && onSaveList && toSave.length > 0 && (
+              <div data-slot="save-lists" className="text-ink-2 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                <span>Save to the wall:</span>
+                {toSave.map((l) => (
+                  <Button key={l.name} size="sm" variant="ghost" className="-ms-1" aria-label={`Save ${l.name} to the wall`} onClick={() => onSaveList(l.name)}>
+                    + {l.name}
+                  </Button>
+                ))}
               </div>
             )}
           </div>

@@ -5,7 +5,7 @@ description: Add, update or research records on the person's Vinyl Wall (a publi
 
 # Adding records to a Vinyl Wall
 
-Skill version 32.
+Skill version 33.
 
 The wall is a published artifact. Its records are documents in the page's `records` collection, read and written with `ArtifactData` on the wall's URL. If the chat wasn't started from the wall, find it with `Artifact` `action: "list"` (titled "Vinyl Wall" or the person's own title), or ask.
 
@@ -104,6 +104,8 @@ A record they only stream has `status: "stream"` and no copy of its own; add one
 
 A list is a name they choose ("LW AOTY26") that any record can be on, whatever its status. A record keeps its lists' names in `lists` (`["LW AOTY26"]`); a list exists while a record has it. To put records on a list, `get` each and `update` it with `if_version` and `lists` (its existing names plus the new one, each once; names that differ only in capitals are the same list, so use the spelling already on the wall). An album on a list that isn't on the wall yet goes on as a new record with `lists` set; ask whether they own it, want it or stream it. Lists never go to Discogs, so no `needsSync`.
 
+A list gets a chip on the wall only when it's saved: `settings/site` keeps the saved lists in `savedLists`, each name in lowercase with its spaces tidied (`["lw aoty26"]`). To save one or take one off the wall when they ask, `get` `settings/site` and `update` it with `if_version` and `savedLists` with that name added (once) or removed. Taking a list off the wall never changes its records.
+
 ## A list from a link
 
 When they give you a link to a published list of albums (a year-end list, like one on albumoftheyear.org) and a list name, put the whole list on the wall in one pass. If they give no name, ask for one.
@@ -119,6 +121,8 @@ When they give you a link to a published list of albums (a year-end list, like o
    - Each record to tag: `update` with its `version` as `if_version` and `lists`: its existing names plus this one, spelled as the wall already spells it.
    - Each album to add: `set` a new record as in A new record, with `status: "stream"`, `lists: [<the name>]`, `notes: []`, `added`, `priority: 2` and `needsEnrich: true`, and the artist and title as the list gives them.
    - No `needsSync`: lists and streaming records never go to Discogs.
+
+   Then save the list to the wall: `get` `settings/site` and, if `savedLists` doesn't have the name (lowercase, spaces tidied), `update` it with `if_version` and `savedLists` plus that name.
 
    If a write fails on a version conflict, `get` that record again and redo it. Then tell them in a line what you tagged and added, and that the new records' covers fill in after they open the wall.
 

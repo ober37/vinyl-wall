@@ -7,6 +7,7 @@ import { GearPill, gearPillShown } from './gear/GearPill'
 import { useRuntime } from './runtime/runtime'
 import type { Rec } from './model/record'
 import { busy } from './model/task'
+import { saveList, savedLists, unsaveList } from './model/lists'
 import { SettingsSheet, useUpdateAvailable } from './settings/SettingsSheet'
 import { NewRecordSheet } from './sheet/NewRecordSheet'
 import { RecordSheet } from './sheet/RecordSheet'
@@ -85,6 +86,9 @@ export function App() {
             busy={isBusy}
             onOpen={setOpenId}
             onAdd={canEdit ? () => setAdding(true) : undefined}
+            saved={savedLists(settings)}
+            onSaveList={canEdit ? (name) => saveSettings({ savedLists: saveList(savedLists(settings), name) }) : undefined}
+            onUnsaveList={canEdit ? (name) => saveSettings({ savedLists: unsaveList(savedLists(settings), name) }) : undefined}
             // viewers too: the picture shows nothing they can't already see
             onShare={hasDownloads ? setSharing : undefined}
             welcome={

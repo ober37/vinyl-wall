@@ -1,4 +1,5 @@
-// Lists on the wall (#215): a chip per list showing every status, joining one in edit mode, and rename and delete in Settings
+// Lists on the wall (#215): a chip per saved list showing every status, joining one in edit mode, and rename and delete in Settings.
+// Saved lists (#230): a list gets a chip only once saved from search, and its × takes it off again
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -8,14 +9,15 @@ import { RuntimeProvider } from '../runtime/runtime'
 import { sample } from '../runtime/sample'
 
 const L = 'LW AOTY26'
-function setup() {
+function setup({ saved = [L.toLowerCase()], canWrite = true }: { saved?: string[]; canWrite?: boolean } = {}) {
   const seed = sample()
+  seed.docs['settings/site'].savedLists = saved
   // owned, ordered, wanted and streaming on one list
   Object.assign(seed.records.r1, { lists: [L] })
   Object.assign(seed.records.r5, { lists: [L] })
   Object.assign(seed.records.r6, { lists: [L] })
   seed.records.st = { title: 'Blonde', artist: 'Frank Ocean', status: 'stream', notes: [], added: 9, lists: [L] }
-  const fake = fakeClaude(seed)
+  const fake = fakeClaude(seed, { canWrite })
   render(
     <RuntimeProvider claude={fake.claude}>
       <App />
@@ -60,6 +62,41 @@ describe('lists', () => {
     expect(chip.querySelector('.truncate')!.className).toMatch(/max-sm:max-w-28/)
   })
 
+  it('an unsaved list has no chip; search offers to save it, and saving adds its chip (#230)', async () => {
+    const { fake, user } = setup({ saved: [] })
+    await screen.findAllByTestId('sleeve')
+    expect(screen.queryByRole('group', { name: 'Lists' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Search the wall' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Search the wall' }), 'aoty')
+    await user.click(await screen.findByRole('button', { name: 'Save ' + L + ' to the wall' }))
+    await waitFor(() => expect(fake.store.settings.site.savedLists).toEqual([L.toLowerCase()]))
+    expect(within(screen.getByRole('group', { name: 'Lists' })).getByRole('button', { name: /4 on LW AOTY26/ })).toBeTruthy()
+    // saved, so search doesn't offer it again
+    expect(screen.queryByRole('button', { name: 'Save ' + L + ' to the wall' })).toBeNull()
+  })
+
+  it("the chip's × takes a saved list off the wall, and search still finds its records (#230)", async () => {
+    const { fake, user } = setup()
+    await screen.findAllByTestId('sleeve')
+    await user.click(screen.getByRole('button', { name: 'Take ' + L + ' off the wall' }))
+    await waitFor(() => expect(fake.store.settings.site.savedLists).toEqual([]))
+    expect(screen.queryByRole('group', { name: 'Lists' })).toBeNull()
+    expect(fake.records.r1.lists).toEqual([L])
+    await user.click(screen.getByRole('button', { name: 'Search the wall' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Search the wall' }), 'aoty26')
+    await waitFor(() => expect(sleeves()).toEqual(['r1', 'r5', 'r6', 'st']))
+  })
+
+  it('viewers see saved chips, but no × and no Save (#230)', async () => {
+    const { user } = setup({ canWrite: false, saved: [L.toLowerCase()] })
+    await screen.findAllByTestId('sleeve')
+    expect(screen.getByRole('group', { name: 'Lists' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /off the wall/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Search the wall' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Search the wall' }), 'aoty')
+    expect(screen.queryByRole('button', { name: /to the wall$/ })).toBeNull()
+  })
+
   it('puts a record on a list in edit mode, and takes it off', async () => {
     const { fake, user } = setup()
     await user.click(await screen.findByRole('button', { name: /^Open Blue Train/ }))
@@ -83,6 +120,8 @@ describe('lists', () => {
     await user.clear(box)
     await user.type(box, 'Loudwire 2026{Enter}')
     await waitFor(() => expect(['r1', 'r5', 'r6', 'st'].map((id) => fake.records[id].lists)).toEqual(Array(4).fill(['Loudwire 2026'])))
+    // still saved, under its new name (#230)
+    expect(fake.store.settings.site.savedLists).toEqual(['loudwire 2026'])
   })
 
   it('deletes a list in Settings, keeping its records', async () => {
@@ -94,6 +133,8 @@ describe('lists', () => {
     await user.click(await screen.findByRole('button', { name: 'Delete list' }))
     await waitFor(() => expect(['r1', 'r5', 'r6', 'st'].map((id) => fake.records[id].lists)).toEqual(Array(4).fill([])))
     expect(Object.keys(fake.records)).toEqual(expect.arrayContaining(['r1', 'r5', 'r6', 'st']))
+    // and no longer saved, so a new list of that name starts unsaved (#230)
+    expect(fake.store.settings.site.savedLists).toEqual([])
   })
 })
 
