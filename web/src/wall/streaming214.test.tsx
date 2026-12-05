@@ -27,7 +27,7 @@ describe('streaming', () => {
     const { user } = setup()
     await screen.findAllByTestId('sleeve')
     expect(sleeves()).not.toContain('st')
-    await user.click(screen.getByRole('button', { name: /1 streaming/ }))
+    await user.click(screen.getByRole('button', { name: /^streaming$/ }))
     expect(sleeves()).toEqual(['st'])
     const s = screen.getByRole('button', { name: /^Open Blonde by Frank Ocean, streaming/ })
     expect(s.querySelector('.disc')).toBeNull()
@@ -44,7 +44,7 @@ describe('streaming', () => {
   it('graduates to the hunt from its sheet, with a dated note', async () => {
     const { fake, user } = setup()
     await screen.findAllByTestId('sleeve')
-    await user.click(screen.getByRole('button', { name: /1 streaming/ }))
+    await user.click(screen.getByRole('button', { name: /^streaming$/ }))
     await user.click(screen.getByRole('button', { name: /Open Blonde/ }))
     const sheet = await screen.findByRole('dialog')
     expect(within(sheet).getByText('Streaming')).toBeTruthy()

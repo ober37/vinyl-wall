@@ -4999,49 +4999,28 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 								value: on,
 								onValueChange: (v) => setFilter(v),
 								className: "flex-wrap gap-1.5",
-								children: FKEYS.filter((k) => n[k]).map((k) => /* @__PURE__ */ jsx(Tip, {
-									label: k === "own" || k === "str" ? "" : `${n[k]} ${FLABEL[k]}`,
-									narrow: true,
-									children: /* @__PURE__ */ jsxs(Toggle, {
-										value: k,
-										className: buttonVariants({
-											variant: "ghost",
-											size: "sm",
-											className: "bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis gap-1.5 px-2.5! font-mono text-[0.8125rem] ring-1"
-										}),
-										children: [
-											CHIP_TONE[k] && /* @__PURE__ */ jsx("i", {
-												"aria-hidden": "true",
-												className: `ring-border size-2.5 rounded-(--radius-4xs) ring-1 ${CHIP_TONE[k]}`
-											}),
-											/* @__PURE__ */ jsx("b", {
-												className: "text-ink font-medium",
-												children: n[k]
-											}),
-											" ",
-											/* @__PURE__ */ jsx("span", {
-												className: k === "own" || k === "str" ? "" : "max-sm:sr-only",
-												children: FLABEL[k]
-											})
-										]
-									})
+								children: FKEYS.filter((k) => n[k]).map((k) => /* @__PURE__ */ jsxs(Toggle, {
+									value: k,
+									className: buttonVariants({
+										variant: "ghost",
+										size: "sm",
+										className: "bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis gap-1.5 px-2.5! font-mono text-[0.8125rem] ring-1"
+									}),
+									children: [CHIP_TONE[k] && /* @__PURE__ */ jsx("i", {
+										"aria-hidden": "true",
+										className: `ring-border size-2.5 rounded-(--radius-4xs) ring-1 ${CHIP_TONE[k]}`
+									}), /* @__PURE__ */ jsx("span", { children: FLABEL[k] })]
 								}, k))
 							}),
 							seenN > 0 && /* @__PURE__ */ jsx(Tip, {
-								label: `${seenN} wanted record${seenN === 1 ? "" : "s"} seen in a shop in the last 30 days`,
+								label: `Wanted records seen in a shop in the last 30 days`,
 								narrow: true,
-								children: /* @__PURE__ */ jsxs(Toggle, {
+								children: /* @__PURE__ */ jsx(Toggle, {
 									"data-slot": "seen-chip",
 									pressed: seenOnly,
 									onPressedChange: setSeenPick,
 									className: sideChip,
-									children: [/* @__PURE__ */ jsx("b", {
-										className: "text-ink font-medium",
-										children: seenN
-									}), /* @__PURE__ */ jsxs("span", { children: [/* @__PURE__ */ jsxs("span", {
-										className: "sr-only",
-										children: [" record", seenN === 1 ? "" : "s"]
-									}), " seen"] })]
+									children: "seen"
 								})
 							}),
 							syncingN > 0 && /* @__PURE__ */ jsxs(Toggle, {
@@ -5049,19 +5028,19 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 								pressed: syncOnly,
 								onPressedChange: setSyncPick,
 								className: sideChip,
+								children: [/* @__PURE__ */ jsx("i", {
+									"aria-hidden": "true",
+									className: "bg-brass motion-safe:animate-pulse-dot size-1.75 shrink-0 rounded-full"
+								}), "syncing"]
+							}),
+							records.length > 0 && /* @__PURE__ */ jsxs("span", {
+								"data-slot": "wall-count",
+								role: "status",
+								className: "text-ink-2 px-1 font-mono text-[0.8125rem] whitespace-nowrap",
 								children: [
-									/* @__PURE__ */ jsx("i", {
-										"aria-hidden": "true",
-										className: "bg-brass motion-safe:animate-pulse-dot size-1.75 shrink-0 rounded-full"
-									}),
-									/* @__PURE__ */ jsx("b", {
-										className: "text-ink font-medium",
-										children: syncingN
-									}),
-									/* @__PURE__ */ jsxs("span", { children: [/* @__PURE__ */ jsxs("span", {
-										className: "sr-only",
-										children: [" record", syncingN === 1 ? "" : "s"]
-									}), " syncing"] })
+									list.length,
+									" record",
+									list.length === 1 ? "" : "s"
 								]
 							})
 						]
@@ -5096,23 +5075,13 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 							value: l.name,
 							"data-slot": "list-chip",
 							className: sideChip + " relative max-w-full max-sm:h-7 max-sm:gap-1 max-sm:px-2! max-sm:font-sans max-sm:text-xs! max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1" + (onUnsaveList ? " rounded-e-none bg-transparent pe-1! ring-0" : ""),
-							children: [
-								/* @__PURE__ */ jsx("span", {
-									className: "inline-flex max-sm:hidden",
-									children: /* @__PURE__ */ jsx(ListIcon, {})
-								}),
-								/* @__PURE__ */ jsx("b", {
-									className: "text-ink font-medium",
-									children: l.n
-								}),
-								/* @__PURE__ */ jsxs("span", {
-									className: "max-w-40 truncate max-sm:max-w-28",
-									children: [/* @__PURE__ */ jsx("span", {
-										className: "sr-only",
-										children: " on "
-									}), l.name]
-								})
-							]
+							children: [/* @__PURE__ */ jsx("span", {
+								className: "inline-flex max-sm:hidden",
+								children: /* @__PURE__ */ jsx(ListIcon, {})
+							}), /* @__PURE__ */ jsx("span", {
+								className: "max-w-40 truncate max-sm:max-w-28",
+								children: l.name
+							})]
 						}, l.name);
 						return !onUnsaveList ? chip : /* @__PURE__ */ jsxs("span", {
 							className: "bg-wall/70 ring-border has-data-pressed:ring-border-emphasis inline-flex max-w-full min-w-0 items-stretch rounded-sm ring-1",
@@ -6042,13 +6011,6 @@ function ListsSection() {
 				}) }, l.name) : /* @__PURE__ */ jsxs("li", {
 					className: "flex items-center gap-x-1",
 					children: [
-						/* @__PURE__ */ jsxs("span", {
-							className: "text-foreground-muted w-7 shrink-0 font-mono text-sm tabular-nums",
-							children: [l.n, /* @__PURE__ */ jsx("span", {
-								className: "sr-only",
-								children: " on"
-							})]
-						}),
 						/* @__PURE__ */ jsx("span", {
 							className: "text-foreground-intense min-w-0 flex-1 break-words",
 							children: l.name

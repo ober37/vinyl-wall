@@ -36,14 +36,18 @@ const facts = (el: HTMLElement) => [...el.querySelectorAll('dt')].map((dt) => [d
 afterEach(() => localStorage.clear())
 
 describe('the wall', () => {
-  it('names every count for screen readers, hiding the words on phones except owned', async () => {
-    setup()
+  it('names each chip by its label alone, shown on phones too, and the wall says how many records it shows (#233)', async () => {
+    const { user } = setup()
     const counts = await screen.findByRole('group', { name: 'Show on the wall' })
-    const words = within(counts)
-      .getAllByRole('button')
-      .map((b) => [b.querySelector('b')?.textContent, b.querySelector('span:not([aria-hidden])')!.className.includes('max-sm:sr-only')])
-    expect(words).toEqual([['2', false], ['1', true], ['1', true], ['1', true]])
-    expect(within(counts).getAllByRole('button').map((b) => b.textContent)).toEqual(['2 owned', '1 on the way', '1 top want', '1 someday'])
+    const chips = within(counts).getAllByRole('button')
+    expect(chips.map((b) => b.textContent)).toEqual(['owned', 'on the way', 'top want', 'someday'])
+    expect(chips.some((b) => b.querySelector('.max-sm\\:sr-only, b'))).toBe(false)
+    const total = () => document.querySelector('[data-slot="wall-count"]')!.textContent
+    expect(total()).toBe('5 records')
+    await user.click(within(counts).getByRole('button', { name: 'owned' }))
+    expect(total()).toBe('2 records')
+    await user.click(within(counts).getByRole('button', { name: 'top want' }))
+    expect(total()).toBe('3 records')
   })
 
   it('has no counts row on an empty wall', async () => {

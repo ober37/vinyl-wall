@@ -305,38 +305,33 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                   onValueChange={(v) => setFilter(v as FKey[])}
                   className="flex-wrap gap-1.5"
                 >
+                  {/* no counts on the chips (#233): the wall's total after them says how many records show */}
                   {FKEYS.filter((k) => n[k]).map((k) => (
-                    <Tip key={k} label={k === 'own' || k === 'str' ? '' : `${n[k]} ${FLABEL[k]}`} narrow>
-                      <Toggle
-                        value={k}
-                        className={buttonVariants({
-                          variant: 'ghost',
-                          size: 'sm',
-                          // every chip has its outline, so the row has one left edge; a chip that's on gets a stronger one
-                          className: 'bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis gap-1.5 px-2.5! font-mono text-[0.8125rem] ring-1',
-                        })}
-                      >
-                        {CHIP_TONE[k] && <i aria-hidden="true" className={`ring-border size-2.5 rounded-(--radius-4xs) ring-1 ${CHIP_TONE[k]}`} />}
-                        <b className="text-ink font-medium">{n[k]}</b>{' '}
-                        {/* owned and streaming have no swatch, so their names stay on phones */}
-                        <span className={k === 'own' || k === 'str' ? '' : 'max-sm:sr-only'}>{FLABEL[k]}</span>
-                      </Toggle>
-                    </Tip>
+                    <Toggle
+                      key={k}
+                      value={k}
+                      className={buttonVariants({
+                        variant: 'ghost',
+                        size: 'sm',
+                        // every chip has its outline, so the row has one left edge; a chip that's on gets a stronger one
+                        className: 'bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis gap-1.5 px-2.5! font-mono text-[0.8125rem] ring-1',
+                      })}
+                    >
+                      {CHIP_TONE[k] && <i aria-hidden="true" className={`ring-border size-2.5 rounded-(--radius-4xs) ring-1 ${CHIP_TONE[k]}`} />}
+                      <span>{FLABEL[k]}</span>
+                    </Toggle>
                   ))}
                 </ToggleGroup>
               )}
               {seenN > 0 && (
-                <Tip label={`${seenN} wanted record${seenN === 1 ? '' : 's'} seen in a shop in the last ${RECENT_DAYS} days`} narrow>
+                <Tip label={`Wanted records seen in a shop in the last ${RECENT_DAYS} days`} narrow>
                   <Toggle
                     data-slot="seen-chip"
                     pressed={seenOnly}
                     onPressedChange={setSeenPick}
                     className={sideChip}
                   >
-                    <b className="text-ink font-medium">{seenN}</b>
-                    <span>
-                      <span className="sr-only"> record{seenN === 1 ? '' : 's'}</span> seen
-                    </span>
+                    seen
                   </Toggle>
                 </Tip>
               )}
@@ -349,11 +344,14 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                   className={sideChip}
                 >
                   <i aria-hidden="true" className="bg-brass motion-safe:animate-pulse-dot size-1.75 shrink-0 rounded-full" />
-                  <b className="text-ink font-medium">{syncingN}</b>
-                  <span>
-                    <span className="sr-only"> record{syncingN === 1 ? '' : 's'}</span> syncing
-                  </span>
+                  syncing
                 </Toggle>
+              )}
+              {/* how many records the wall shows now, filtered or not (#233): plain text after the chips, not a chip */}
+              {records.length > 0 && (
+                <span data-slot="wall-count" role="status" className="text-ink-2 px-1 font-mono text-[0.8125rem] whitespace-nowrap">
+                  {list.length} record{list.length === 1 ? '' : 's'}
+                </span>
               )}
             </div>
           </div>
@@ -403,11 +401,7 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                     <span className="inline-flex max-sm:hidden">
                       <ListIcon />
                     </span>
-                    <b className="text-ink font-medium">{l.n}</b>
-                    <span className="max-w-40 truncate max-sm:max-w-28">
-                      <span className="sr-only"> on </span>
-                      {l.name}
-                    </span>
+                    <span className="max-w-40 truncate max-sm:max-w-28">{l.name}</span>
                   </Toggle>
                 )
                 // editors take a saved list off the wall with its × (#230): the list and its records stay, and search

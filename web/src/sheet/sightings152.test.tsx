@@ -55,7 +55,7 @@ describe('Seen it (#152)', () => {
     const user = userEvent.setup()
     expect(await screen.findByRole('button', { name: /Open Hunt by Band, Seen today/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Open Old by Band, Want/ })).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: /1 records? seen/ }))
+    await user.click(screen.getByRole('button', { name: /^seen$/ }))
     await waitFor(() => expect(screen.queryByRole('button', { name: /Open Old/ })).toBeNull())
     expect(screen.getAllByTestId('sleeve')).toHaveLength(1)
   })
