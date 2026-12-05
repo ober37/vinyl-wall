@@ -18,8 +18,12 @@ export function tidy(s: unknown): string {
     .replace(/^the /, '')
 }
 
-// the album the background task found (lookup.py's listen: {ytm, spotify}); none while a retitled record waits for a new one
+// the album: one set by hand from chat (#220: listenYtm, listenSpotify), which the background task never touches, else the
+// one it found (lookup.py's listen: {ytm, spotify}), none of that while a retitled record waits for a new one
+const OWN = { ytm: 'listenYtm', spotify: 'listenSpotify' } as const
 const saved = (r: Rec, k: 'ytm' | 'spotify', ok: RegExp) => {
+  const own = r[OWN[k]]
+  if (typeof own === 'string' && ok.test(own)) return own
   const v = (r.listen as Record<string, unknown> | undefined)?.[k]
   return !r.relook && typeof v === 'string' && ok.test(v) ? v : ''
 }

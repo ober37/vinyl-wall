@@ -100,6 +100,15 @@ A record they only stream has `status: "stream"` and no copy of its own; add one
 - Owned to streaming (they sold their copy but still stream it): `status: "stream"`, note `"Sold. Streaming it now."`, and empty `buyLinks` on the record and on each `moreCopies` entry. Leave Discogs alone: the wall never takes a sold record off it.
 - Streaming to wanted: `status: "wish"`, note `"Graduated from streaming to the hunt."`, `needsSync: true`. To ordered or owned, as for a wanted record they ordered or got.
 
+## Listen on links
+
+A record's Listen on links open the album on YouTube Music and Spotify. The background task finds them, but it can miss an album or pick an edition they don't want (the 2009 remaster where they want the 2019 Mix). When they ask to change one, set it by hand:
+
+- **YouTube Music:** the album's link looks like `music.youtube.com/playlist?list=OLAK5uy_…`; save the `list` value (it starts `OLAK5uy_`) as `listenYtm`. A `PL…` playlist, a `watch?v=` video or a song isn't an album: say so, and ask for the album's own link (on YouTube Music, open the album, then Share → Copy link). Don't search YouTube Music for it: it hides albums from cloud searches, so ask them for the link.
+- **Spotify:** the album's link looks like `open.spotify.com/album/<22 letters and digits>` (drop anything after `?`); save those 22 characters as `listenSpotify`. A track, playlist or artist link isn't an album: say so. If they'd rather you find it, use the Spotify connector's `search` and confirm the album with them before saving.
+
+`get` the record and `update` it with `if_version` and the field. No `needsSync` or `needsEnrich`. The background task never changes these two fields, not even after the record is retitled. To go back to the link the background task found, `update` the field to `""`. Tell them in a line which link changed.
+
 ## Lists
 
 A list is a name they choose ("LW AOTY26") that any record can be on, whatever its status. A record keeps its lists' names in `lists` (`["LW AOTY26"]`); a list exists while a record has it. To put records on a list, `get` each and `update` it with `if_version` and `lists` (its existing names plus the new one, each once; names that differ only in capitals are the same list, so use the spelling already on the wall). An album on a list that isn't on the wall yet goes on as a new record with `lists` set; ask whether they own it, want it or stream it. Lists never go to Discogs, so no `needsSync`.
