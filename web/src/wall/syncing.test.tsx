@@ -24,7 +24,8 @@ function setup(opts: Parameters<typeof fakeClaude>[1] = {}) {
   return { fake, view, ui, user: userEvent.setup() }
 }
 const sleeves = () => screen.queryAllByTestId('sleeve').map((b) => b.getAttribute('data-id'))
-const chip = () => screen.queryByRole('button', { name: /records? syncing$/ })
+const chip = () => screen.queryByRole('button', { name: /^syncing$/ })
+const total = () => document.querySelector('[data-slot="wall-count"]')?.textContent
 const pressed = (b: HTMLElement | null) => b?.getAttribute('aria-pressed')
 const done = (fake: ReturnType<typeof setup>['fake'], id: string) => act(async () => fake.remote(id, { needsEnrich: false }))
 afterEach(() => localStorage.clear())
@@ -33,11 +34,12 @@ describe('the syncing chip', () => {
   it('shows only the records syncing, and the whole wall again when tapped off', async () => {
     const { user } = setup()
     await screen.findAllByTestId('sleeve')
-    expect(chip()?.textContent).toBe('2 records syncing')
+    expect(chip()?.textContent).toBe('syncing')
     expect(pressed(chip())).toBe('false')
     await user.click(chip()!)
     expect(pressed(chip())).toBe('true')
     expect(sleeves()).toEqual(['r3', 'r7'])
+    expect(total()).toBe('2 records')
     await user.click(chip()!)
     expect(sleeves()).toHaveLength(5)
   })
@@ -66,7 +68,7 @@ describe('the syncing chip', () => {
     await user.click(chip()!)
     await done(fake, 'r3')
     expect(sleeves()).toEqual(['r7'])
-    expect(chip()?.textContent).toBe('1 record syncing')
+    expect(total()).toBe('1 record')
     await act(async () => fake.remote('r1', { needsEnrich: true }))
     expect(sleeves()).toEqual(['r1', 'r7'])
   })

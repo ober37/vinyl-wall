@@ -32,7 +32,7 @@ describe('lists', () => {
   it('a list chip shows its owned, ordered, wanted and streaming records together', async () => {
     const { user } = setup()
     await screen.findAllByTestId('sleeve')
-    await user.click(within(screen.getByRole('group', { name: 'Lists' })).getByRole('button', { name: /4 on LW AOTY26/ }))
+    await user.click(within(screen.getByRole('group', { name: 'Lists' })).getByRole('button', { name: L }))
     expect(sleeves()).toEqual(['r1', 'r5', 'r6', 'st'])
     expect(localStorage.getItem('rw.lists')).toBe(JSON.stringify([L]))
   })
@@ -56,7 +56,7 @@ describe('lists', () => {
     const icon = lists.querySelector('[data-slot="lists-icon"]')!
     expect(icon.className).toMatch(/(^| )sm:hidden( |$)/)
     expect(icon.getAttribute('aria-hidden') ?? icon.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
-    const chip = within(lists).getByRole('button', { name: /4 on LW AOTY26/ })
+    const chip = within(lists).getByRole('button', { name: L })
     expect(chip.className).toMatch(/max-sm:h-7/)
     expect(chip.className).toMatch(/max-sm:text-xs!/)
     expect(chip.className).toMatch(/max-sm:after:-inset-y-1/)
@@ -72,7 +72,7 @@ describe('lists', () => {
     await user.type(screen.getByRole('searchbox', { name: 'Search the wall' }), 'aoty')
     await user.click(await screen.findByRole('button', { name: 'Pin ' + L }))
     await waitFor(() => expect(fake.store.settings.site.savedLists).toEqual([L.toLowerCase()]))
-    expect(within(screen.getByRole('group', { name: 'Lists' })).getByRole('button', { name: /4 on LW AOTY26/ })).toBeTruthy()
+    expect(within(screen.getByRole('group', { name: 'Lists' })).getByRole('button', { name: L })).toBeTruthy()
     // saved, so search doesn't offer it again
     expect(screen.queryByRole('button', { name: 'Pin ' + L })).toBeNull()
   })

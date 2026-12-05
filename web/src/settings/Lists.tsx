@@ -7,7 +7,7 @@ import type { Rec } from '../model/record'
 import { useRuntime } from '../runtime/runtime'
 import { Confirm } from '../sheet/Confirm'
 
-// Settings' lists (#215): each with how many records are on it (the count first, as on the chips), to pin to the wall as a chip or unpin (#230), and behind Edit,
+// Settings' lists (#215): each list, to pin to the wall as a chip or unpin (#230), and behind Edit,
 // to rename or delete. A list is only its name on its records, so renaming and deleting write each of them; deleting takes
 // the name off and never removes a record. A pinned list stays pinned when renamed, and stops being pinned when deleted
 export function ListsSection() {
@@ -76,13 +76,8 @@ export function ListsSection() {
                 </form>
               </li>
             ) : (
-              // the count first, as on the wall's chips, in a column so the names line up; the buttons sit close, and Edit's
-              // text meets the sheet's edge
+              // the buttons sit close, and Edit's text meets the sheet's edge; no count (#233)
               <li key={l.name} className="flex items-center gap-x-1">
-                <span className="text-foreground-muted w-7 shrink-0 font-mono text-sm tabular-nums">
-                  {l.n}
-                  <span className="sr-only"> on</span>
-                </span>
                 <span className="text-foreground-intense min-w-0 flex-1 break-words">{l.name}</span>
                 {/* Pin in the accent's outline, Unpin quiet, so the two read apart at a glance; one width for both, so the
                     rows line up */}
