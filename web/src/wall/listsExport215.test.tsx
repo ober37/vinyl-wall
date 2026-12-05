@@ -38,6 +38,7 @@ describe('lists in Export and Import', () => {
     expect(ON.map((id) => file.records[id].lists)).toEqual(Array(4).fill([L]))
 
     // delete the list
+    await user.click(within(sheet).getByRole('button', { name: 'Edit ' + L }))
     await user.click(within(sheet).getByRole('button', { name: 'Delete ' + L }))
     await user.click(await screen.findByRole('button', { name: 'Delete list' }))
     await waitFor(() => expect(ON.map((id) => fake.records[id].lists)).toEqual(Array(4).fill([])))

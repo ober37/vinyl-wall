@@ -3340,35 +3340,6 @@ function GearPill({ onOpen }) {
 		})]
 	});
 }
-// src/version.ts
-var APP_VERSION = "1.1.0";
-// src/model/image.ts
-var browser = {
-	bitmap: (f) => createImageBitmap(f),
-	encode: (bmp, w, h, quality) => {
-		const c = document.createElement("canvas");
-		c.width = w;
-		c.height = h;
-		c.getContext("2d").drawImage(bmp, 0, 0, w, h);
-		return new Promise((res) => c.toBlob(res, "image/jpeg", quality));
-	}
-};
-async function shrinkImage(file, max, quality, api = browser) {
-	try {
-		const bmp = await api.bitmap(file);
-		const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-		if (k === 1 && file.size < 256e3) {
-			bmp.close?.();
-			return file;
-		}
-		const blob = await api.encode(bmp, Math.round(bmp.width * k), Math.round(bmp.height * k), quality);
-		bmp.close?.();
-		if (!blob || blob.size >= file.size) return file;
-		return new File([blob], (file.name || "image").replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
-	} catch {
-		return file;
-	}
-}
 var listName = (v) => typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 40) : "";
 var listKey = (v) => listName(v).toLowerCase();
 function listsOf(r) {
@@ -3411,6 +3382,42 @@ function mergeLists(wall, file) {
 		lists: file
 	}).filter((x) => !onList(wall, x));
 	return add.length ? [...listsOf(wall), ...add] : null;
+}
+function savedLists(settings) {
+	const v = settings.savedLists;
+	return [...new Set((Array.isArray(v) ? v : []).map(listKey).filter(Boolean))];
+}
+var saveList = (saved, name) => saved.includes(listKey(name)) ? saved : [...saved, listKey(name)];
+var unsaveList = (saved, name) => saved.filter((x) => x !== listKey(name));
+var renameSaved = (saved, from, to) => saved.includes(listKey(from)) ? saveList(unsaveList(saved, from), to) : saved;
+// src/version.ts
+var APP_VERSION = "1.1.0";
+// src/model/image.ts
+var browser = {
+	bitmap: (f) => createImageBitmap(f),
+	encode: (bmp, w, h, quality) => {
+		const c = document.createElement("canvas");
+		c.width = w;
+		c.height = h;
+		c.getContext("2d").drawImage(bmp, 0, 0, w, h);
+		return new Promise((res) => c.toBlob(res, "image/jpeg", quality));
+	}
+};
+async function shrinkImage(file, max, quality, api = browser) {
+	try {
+		const bmp = await api.bitmap(file);
+		const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+		if (k === 1 && file.size < 256e3) {
+			bmp.close?.();
+			return file;
+		}
+		const blob = await api.encode(bmp, Math.round(bmp.width * k), Math.round(bmp.height * k), quality);
+		bmp.close?.();
+		if (!blob || blob.size >= file.size) return file;
+		return new File([blob], (file.name || "image").replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+	} catch {
+		return file;
+	}
 }
 // src/model/library.ts
 var nowUTC = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace("T", " ") + " UTC";
@@ -4270,6 +4277,10 @@ function shownList(records, filter, query, only, lists = []) {
 		list: all.filter((r) => (on.length ? on.includes(fkey(r)) : L.length > 0 || w.length > 0 || fkey(r) !== "str") && listed(r) && (!only || only(r)) && (!w.length || matches(r, w)))
 	};
 }
+function listsToSave(records, query, saved) {
+	const t = fold(query.trim());
+	return t ? allLists(records).filter((l) => !saved.includes(listKey(l.name)) && fold(l.name).includes(t)).slice(0, 3) : [];
+}
 // src/model/status.ts
 function movePatch(r, to, det, ci) {
 	const from = kindOf$1(r);
@@ -4883,14 +4894,15 @@ var Sleeve = memo(function Sleeve({ id, title, artist, meta, cover, hue, tagText
 		})
 	});
 });
-function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear, welcome }) {
+function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear, welcome, saved = [], onSaveList, onUnsaveList }) {
 	const [filter, setFilter] = useWallFilter();
 	const [listPick, setListPick] = useListFilter();
-	const wallLists = allLists(records);
+	const wallLists = allLists(records).filter((l) => saved.includes(listKey(l.name)));
 	const [searching, setSearching] = useState(false);
 	const [query, setQuery] = useState("");
 	const q = useDeferredValue(query);
 	const searchBtn = useRef(null);
+	const toSave = onSaveList && searching ? listsToSave(records, q, saved) : [];
 	const syncingN = records.filter(busy).length;
 	const [syncPick, setSyncPick] = useState(false);
 	const syncOnly = syncPick && syncingN > 0;
@@ -4909,7 +4921,7 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 		size: "sm",
 		className: "bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis gap-1.5 px-2.5! font-mono text-[0.8125rem] ring-1"
 	});
-	const { n, on, lists: listsOn, list } = shownList(records, filter, searching ? q : "", only, listPick);
+	const { n, on, lists: listsOn, list } = shownList(records, filter, searching ? q : "", only, listPick.filter((x) => saved.includes(listKey(x))));
 	const focused = useRef(null);
 	useEffect(() => {
 		const track = (e) => focused.current = e.target;
@@ -4930,190 +4942,230 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 	};
 	return /* @__PURE__ */ jsxs(Fragment$1, { children: [/* @__PURE__ */ jsxs("header", {
 		className: `mb-8 flex flex-col gap-2 max-sm:gap-3 ${lowHang ? "max-sm:mb-3" : "max-sm:mb-4"}`,
-		children: [/* @__PURE__ */ jsxs("div", {
-			className: "flex items-start justify-between gap-6 max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-4",
-			children: [/* @__PURE__ */ jsx("h1", {
-				className: "font-display text-ink -ms-[0.045em] min-w-0 text-[clamp(2.25rem,7vw,4.25rem)] leading-none font-extrabold tracking-wide text-balance break-words uppercase",
-				children: title
-			}), /* @__PURE__ */ jsx(TipGroup, { children: /* @__PURE__ */ jsxs("div", {
-				className: "flex shrink-0 items-center gap-2 max-sm:self-end",
-				children: [
-					gear,
-					records.length > 0 && /* @__PURE__ */ jsx(Tip, {
-						label: "Search the wall",
-						children: /* @__PURE__ */ jsx(Button, {
-							ref: searchBtn,
-							size: "icon-md",
-							variant: "outline",
-							"aria-label": "Search the wall",
-							"aria-expanded": searching,
-							"aria-controls": "wall-search",
-							className: "bg-wall/70 rounded-full before:rounded-full before:bg-transparent",
-							onClick: () => searching ? closeSearch() : setSearching(true),
-							children: /* @__PURE__ */ jsx(SearchIcon, {})
-						})
-					}),
-					onShare && list.length > 0 && /* @__PURE__ */ jsx(Tip, {
-						label: "Share your wall",
-						children: /* @__PURE__ */ jsx(Button, {
-							size: "icon-md",
-							variant: "outline",
-							"aria-label": "Share your wall",
-							className: "bg-wall/70 rounded-full before:rounded-full before:bg-transparent",
-							onClick: () => onShare({
-								list,
-								total: records.length - (on.includes("str") || listsOn.length ? 0 : n.str || 0),
-								filtered: on.length > 0 || listsOn.length > 0 || syncOnly || seenOnly,
-								searched: searching && !!q.trim()
-							}),
-							children: /* @__PURE__ */ jsx(ShareIcon, {})
-						})
-					}),
-					tools
-				]
-			}) })]
-		}), /* @__PURE__ */ jsxs("div", {
-			className: "flex items-start justify-between gap-3",
-			children: [/* @__PURE__ */ jsxs("div", {
-				className: "min-w-0 flex-1",
-				children: [/* @__PURE__ */ jsxs("div", {
-					className: "on-photo flex flex-wrap items-center gap-1.5 py-0.5 sm:py-1",
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "flex items-start justify-between gap-6 max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-4",
+				children: [/* @__PURE__ */ jsx("h1", {
+					className: "font-display text-ink -ms-[0.045em] min-w-0 text-[clamp(2.25rem,7vw,4.25rem)] leading-none font-extrabold tracking-wide text-balance break-words uppercase",
+					children: title
+				}), /* @__PURE__ */ jsx(TipGroup, { children: /* @__PURE__ */ jsxs("div", {
+					className: "flex shrink-0 items-center gap-2 max-sm:self-end",
 					children: [
-						records.length > 0 && /* @__PURE__ */ jsx(ToggleGroup, {
-							multiple: true,
-							"aria-label": "Show on the wall",
-							value: on,
-							onValueChange: (v) => setFilter(v),
-							className: "flex-wrap gap-1.5",
-							children: FKEYS.filter((k) => n[k]).map((k) => /* @__PURE__ */ jsx(Tip, {
-								label: k === "own" || k === "str" ? "" : `${n[k]} ${FLABEL[k]}`,
-								narrow: true,
-								children: /* @__PURE__ */ jsxs(Toggle, {
-									value: k,
-									className: buttonVariants({
-										variant: "ghost",
-										size: "sm",
-										className: "bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis gap-1.5 px-2.5! font-mono text-[0.8125rem] ring-1"
-									}),
-									children: [
-										CHIP_TONE[k] && /* @__PURE__ */ jsx("i", {
-											"aria-hidden": "true",
-											className: `ring-border size-2.5 rounded-(--radius-4xs) ring-1 ${CHIP_TONE[k]}`
-										}),
-										/* @__PURE__ */ jsx("b", {
-											className: "text-ink font-medium",
-											children: n[k]
-										}),
-										" ",
-										/* @__PURE__ */ jsx("span", {
-											className: k === "own" || k === "str" ? "" : "max-sm:sr-only",
-											children: FLABEL[k]
-										})
-									]
-								})
-							}, k))
-						}),
-						seenN > 0 && /* @__PURE__ */ jsx(Tip, {
-							label: `${seenN} wanted record${seenN === 1 ? "" : "s"} seen in a shop in the last 30 days`,
-							narrow: true,
-							children: /* @__PURE__ */ jsxs(Toggle, {
-								"data-slot": "seen-chip",
-								pressed: seenOnly,
-								onPressedChange: setSeenPick,
-								className: sideChip,
-								children: [/* @__PURE__ */ jsx("b", {
-									className: "text-ink font-medium",
-									children: seenN
-								}), /* @__PURE__ */ jsxs("span", { children: [/* @__PURE__ */ jsxs("span", {
-									className: "sr-only",
-									children: [" record", seenN === 1 ? "" : "s"]
-								}), " seen"] })]
+						gear,
+						records.length > 0 && /* @__PURE__ */ jsx(Tip, {
+							label: "Search the wall",
+							children: /* @__PURE__ */ jsx(Button, {
+								ref: searchBtn,
+								size: "icon-md",
+								variant: "outline",
+								"aria-label": "Search the wall",
+								"aria-expanded": searching,
+								"aria-controls": "wall-search",
+								className: "bg-wall/70 rounded-full before:rounded-full before:bg-transparent",
+								onClick: () => searching ? closeSearch() : setSearching(true),
+								children: /* @__PURE__ */ jsx(SearchIcon, {})
 							})
 						}),
-						syncingN > 0 && /* @__PURE__ */ jsxs(Toggle, {
-							"data-slot": "syncing-chip",
-							pressed: syncOnly,
-							onPressedChange: setSyncPick,
-							className: sideChip,
-							children: [
-								/* @__PURE__ */ jsx("i", {
-									"aria-hidden": "true",
-									className: "bg-brass motion-safe:animate-pulse-dot size-1.75 shrink-0 rounded-full"
+						onShare && list.length > 0 && /* @__PURE__ */ jsx(Tip, {
+							label: "Share your wall",
+							children: /* @__PURE__ */ jsx(Button, {
+								size: "icon-md",
+								variant: "outline",
+								"aria-label": "Share your wall",
+								className: "bg-wall/70 rounded-full before:rounded-full before:bg-transparent",
+								onClick: () => onShare({
+									list,
+									total: records.length - (on.includes("str") || listsOn.length ? 0 : n.str || 0),
+									filtered: on.length > 0 || listsOn.length > 0 || syncOnly || seenOnly,
+									searched: searching && !!q.trim()
 								}),
-								/* @__PURE__ */ jsx("b", {
-									className: "text-ink font-medium",
-									children: syncingN
-								}),
-								/* @__PURE__ */ jsxs("span", { children: [/* @__PURE__ */ jsxs("span", {
-									className: "sr-only",
-									children: [" record", syncingN === 1 ? "" : "s"]
-								}), " syncing"] })
-							]
+								children: /* @__PURE__ */ jsx(ShareIcon, {})
+							})
 						}),
-						wallLists.length > 0 && /* @__PURE__ */ jsxs(ToggleGroup, {
-							multiple: true,
-							"aria-label": "Lists",
-							value: listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x),
-							onValueChange: (v) => setListPick(v),
-							className: "w-full flex-wrap gap-1.5 max-sm:gap-1",
-							children: [/* @__PURE__ */ jsx("span", {
-								"data-slot": "lists-icon",
-								className: "text-ink-2 inline-flex px-0.5 sm:hidden",
-								children: /* @__PURE__ */ jsx(ListIcon, {})
-							}), wallLists.map((l) => /* @__PURE__ */ jsxs(Toggle, {
-								value: l.name,
-								"data-slot": "list-chip",
-								className: sideChip + " relative max-w-full max-sm:h-7 max-sm:gap-1 max-sm:px-2! max-sm:font-sans max-sm:text-xs! max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1",
+						tools
+					]
+				}) })]
+			}),
+			/* @__PURE__ */ jsxs("div", {
+				className: "flex items-start justify-between gap-3",
+				children: [/* @__PURE__ */ jsx("div", {
+					className: "min-w-0 flex-1",
+					children: /* @__PURE__ */ jsxs("div", {
+						className: "on-photo flex flex-wrap items-center gap-1.5 py-0.5 sm:py-1",
+						children: [
+							records.length > 0 && /* @__PURE__ */ jsx(ToggleGroup, {
+								multiple: true,
+								"aria-label": "Show on the wall",
+								value: on,
+								onValueChange: (v) => setFilter(v),
+								className: "flex-wrap gap-1.5",
+								children: FKEYS.filter((k) => n[k]).map((k) => /* @__PURE__ */ jsx(Tip, {
+									label: k === "own" || k === "str" ? "" : `${n[k]} ${FLABEL[k]}`,
+									narrow: true,
+									children: /* @__PURE__ */ jsxs(Toggle, {
+										value: k,
+										className: buttonVariants({
+											variant: "ghost",
+											size: "sm",
+											className: "bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis gap-1.5 px-2.5! font-mono text-[0.8125rem] ring-1"
+										}),
+										children: [
+											CHIP_TONE[k] && /* @__PURE__ */ jsx("i", {
+												"aria-hidden": "true",
+												className: `ring-border size-2.5 rounded-(--radius-4xs) ring-1 ${CHIP_TONE[k]}`
+											}),
+											/* @__PURE__ */ jsx("b", {
+												className: "text-ink font-medium",
+												children: n[k]
+											}),
+											" ",
+											/* @__PURE__ */ jsx("span", {
+												className: k === "own" || k === "str" ? "" : "max-sm:sr-only",
+												children: FLABEL[k]
+											})
+										]
+									})
+								}, k))
+							}),
+							seenN > 0 && /* @__PURE__ */ jsx(Tip, {
+								label: `${seenN} wanted record${seenN === 1 ? "" : "s"} seen in a shop in the last 30 days`,
+								narrow: true,
+								children: /* @__PURE__ */ jsxs(Toggle, {
+									"data-slot": "seen-chip",
+									pressed: seenOnly,
+									onPressedChange: setSeenPick,
+									className: sideChip,
+									children: [/* @__PURE__ */ jsx("b", {
+										className: "text-ink font-medium",
+										children: seenN
+									}), /* @__PURE__ */ jsxs("span", { children: [/* @__PURE__ */ jsxs("span", {
+										className: "sr-only",
+										children: [" record", seenN === 1 ? "" : "s"]
+									}), " seen"] })]
+								})
+							}),
+							syncingN > 0 && /* @__PURE__ */ jsxs(Toggle, {
+								"data-slot": "syncing-chip",
+								pressed: syncOnly,
+								onPressedChange: setSyncPick,
+								className: sideChip,
 								children: [
-									/* @__PURE__ */ jsx("span", {
-										className: "inline-flex max-sm:hidden",
-										children: /* @__PURE__ */ jsx(ListIcon, {})
+									/* @__PURE__ */ jsx("i", {
+										"aria-hidden": "true",
+										className: "bg-brass motion-safe:animate-pulse-dot size-1.75 shrink-0 rounded-full"
 									}),
 									/* @__PURE__ */ jsx("b", {
 										className: "text-ink font-medium",
-										children: l.n
+										children: syncingN
 									}),
-									/* @__PURE__ */ jsxs("span", {
-										className: "max-w-40 truncate max-sm:max-w-28",
-										children: [/* @__PURE__ */ jsx("span", {
-											className: "sr-only",
-											children: " on "
-										}), l.name]
-									})
+									/* @__PURE__ */ jsxs("span", { children: [/* @__PURE__ */ jsxs("span", {
+										className: "sr-only",
+										children: [" record", syncingN === 1 ? "" : "s"]
+									}), " syncing"] })
 								]
-							}, l.name))]
-						})
-					]
-				}), searching && /* @__PURE__ */ jsx("div", {
-					role: "search",
-					id: "wall-search",
-					className: "mt-3 flex max-w-md items-center gap-2",
-					children: /* @__PURE__ */ jsx(Input, {
-						type: "search",
-						"aria-label": "Search the wall",
-						placeholder: "Title, artist, label or year",
-						autoFocus: true,
-						autoComplete: "off",
-						enterKeyHint: "search",
-						value: query,
-						onChange: (e) => setQuery(e.target.value),
-						onKeyDown: (e) => e.key === "Escape" && closeSearch(),
-						className: "flex-1 [&::-webkit-search-cancel-button]:appearance-none"
+							})
+						]
+					})
+				}), onAdd && /* @__PURE__ */ jsx(Tip, {
+					label: "Add a record",
+					narrow: true,
+					children: /* @__PURE__ */ jsxs(Button, {
+						onClick: onAdd,
+						className: "ms-auto size-9 shrink-0 rounded-full p-0 max-sm:after:absolute max-sm:after:-inset-1 sm:h-10 sm:w-auto sm:px-4",
+						children: [/* @__PURE__ */ jsx(PlusIcon, {}), /* @__PURE__ */ jsx("span", {
+							className: "max-sm:sr-only",
+							children: "Add a record"
+						})]
 					})
 				})]
-			}), onAdd && /* @__PURE__ */ jsx(Tip, {
-				label: "Add a record",
-				narrow: true,
-				children: /* @__PURE__ */ jsxs(Button, {
-					onClick: onAdd,
-					className: "ms-auto size-9 shrink-0 rounded-full p-0 max-sm:after:absolute max-sm:after:-inset-1 sm:h-10 sm:w-auto sm:px-4",
-					children: [/* @__PURE__ */ jsx(PlusIcon, {}), /* @__PURE__ */ jsx("span", {
-						className: "max-sm:sr-only",
-						children: "Add a record"
+			}),
+			wallLists.length > 0 && /* @__PURE__ */ jsx("div", {
+				className: "on-photo -mt-1.5 max-sm:-mt-2",
+				children: /* @__PURE__ */ jsxs(ToggleGroup, {
+					multiple: true,
+					"aria-label": "Lists",
+					value: listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x),
+					onValueChange: (v) => setListPick(v),
+					className: "w-full flex-wrap gap-1.5 max-sm:gap-1",
+					children: [/* @__PURE__ */ jsx("span", {
+						"data-slot": "lists-icon",
+						className: "text-ink-2 inline-flex px-0.5 sm:hidden",
+						children: /* @__PURE__ */ jsx(ListIcon, {})
+					}), wallLists.map((l) => {
+						const chip = /* @__PURE__ */ jsxs(Toggle, {
+							value: l.name,
+							"data-slot": "list-chip",
+							className: sideChip + " relative max-w-full max-sm:h-7 max-sm:gap-1 max-sm:px-2! max-sm:font-sans max-sm:text-xs! max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1" + (onUnsaveList ? " rounded-e-none bg-transparent pe-1! ring-0" : ""),
+							children: [
+								/* @__PURE__ */ jsx("span", {
+									className: "inline-flex max-sm:hidden",
+									children: /* @__PURE__ */ jsx(ListIcon, {})
+								}),
+								/* @__PURE__ */ jsx("b", {
+									className: "text-ink font-medium",
+									children: l.n
+								}),
+								/* @__PURE__ */ jsxs("span", {
+									className: "max-w-40 truncate max-sm:max-w-28",
+									children: [/* @__PURE__ */ jsx("span", {
+										className: "sr-only",
+										children: " on "
+									}), l.name]
+								})
+							]
+						}, l.name);
+						return !onUnsaveList ? chip : /* @__PURE__ */ jsxs("span", {
+							className: "bg-wall/70 ring-border has-data-pressed:ring-border-emphasis inline-flex max-w-full min-w-0 items-stretch rounded-sm ring-1",
+							children: [chip, /* @__PURE__ */ jsx("button", {
+								type: "button",
+								"aria-label": `Take ${l.name} off the wall`,
+								onClick: () => onUnsaveList(l.name),
+								className: "text-ink-2 hover:text-ink relative inline-flex w-6 shrink-0 items-center justify-center rounded-e-sm after:absolute after:inset-x-0 after:-inset-y-1",
+								children: /* @__PURE__ */ jsx("svg", {
+									viewBox: "0 0 24 24",
+									fill: "none",
+									stroke: "currentColor",
+									strokeWidth: "2",
+									strokeLinecap: "round",
+									"aria-hidden": "true",
+									className: "size-3",
+									children: /* @__PURE__ */ jsx("path", { d: "M6 6l12 12M18 6L6 18" })
+								})
+							})]
+						}, l.name);
 					})]
 				})
-			})]
-		})]
+			}),
+			searching && /* @__PURE__ */ jsx("div", {
+				role: "search",
+				id: "wall-search",
+				className: "flex max-w-md items-center gap-2 sm:mt-1",
+				children: /* @__PURE__ */ jsx(Input, {
+					type: "search",
+					"aria-label": "Search the wall",
+					placeholder: "Title, artist, label or year",
+					autoFocus: true,
+					autoComplete: "off",
+					enterKeyHint: "search",
+					value: query,
+					onChange: (e) => setQuery(e.target.value),
+					onKeyDown: (e) => e.key === "Escape" && closeSearch(),
+					className: "flex-1 [&::-webkit-search-cancel-button]:appearance-none"
+				})
+			}),
+			searching && onSaveList && toSave.length > 0 && /* @__PURE__ */ jsxs("div", {
+				"data-slot": "save-lists",
+				className: "text-ink-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm max-sm:-mt-1",
+				children: [/* @__PURE__ */ jsx("span", { children: "Pin to the wall:" }), toSave.map((l) => /* @__PURE__ */ jsxs(Button, {
+					size: "sm",
+					variant: "ghost",
+					className: "-ms-1",
+					"aria-label": `Pin ${l.name}`,
+					onClick: () => onSaveList(l.name),
+					children: ["+ ", l.name]
+				}, l.name))]
+			})
+		]
 	}), !records.length ? welcome || /* @__PURE__ */ jsx("p", {
 		className: "on-photo text-ink-2 bg-wall/70 border-border-emphasis max-w-xl rounded-(--radius-xs) border border-dashed px-5 py-7 text-sm",
 		children: onAdd ? "Nothing hanging yet. Add a record you own, or one you're hunting for." : "Nothing hanging yet."
@@ -5916,8 +5968,9 @@ function ShopsSection() {
 }
 // src/settings/Lists.tsx
 function ListsSection() {
-	const { records, mutate } = useRuntime();
+	const { records, mutate, settings, saveSettings } = useRuntime();
 	const lists = allLists(records);
+	const saved = savedLists(settings);
 	const [editing, setEditing] = useState(null);
 	const [draft, setDraft] = useState("");
 	const [deleting, setDeleting] = useState(null);
@@ -5933,7 +5986,9 @@ function ListsSection() {
 	const rename = (from) => {
 		const to = listName(draft);
 		setEditing(null);
-		if (to && to !== from) each(from, (latest) => renameListPatch(latest, from, to), `Renamed to ${to}.`);
+		if (!to || to === from) return;
+		if (saved.includes(from.toLowerCase())) saveSettings({ savedLists: renameSaved(saved, from, to) });
+		each(from, (latest) => renameListPatch(latest, from, to), `Renamed to ${to}.`);
 	};
 	return /* @__PURE__ */ jsxs(Fieldset, { children: [
 		/* @__PURE__ */ jsx(FieldsetLegend, { children: "Lists" }),
@@ -5942,76 +5997,86 @@ function ListsSection() {
 			children: "No lists yet. Put a record on one in its Edit."
 		}) : /* @__PURE__ */ jsx("ul", {
 			className: "flex flex-col gap-2",
-			children: lists.map((l) => editing === l.name ? /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsxs("form", {
-				className: "flex flex-wrap items-center gap-2",
-				onSubmit: (e) => {
-					e.preventDefault();
-					rename(l.name);
-				},
-				children: [
-					/* @__PURE__ */ jsx(Input, {
-						"aria-label": `New name for ${l.name}`,
-						autoFocus: true,
-						maxLength: 40,
-						value: draft,
-						onChange: (e) => setDraft(e.target.value),
-						className: "min-w-40 flex-1"
-					}),
-					/* @__PURE__ */ jsx(Button, {
-						type: "submit",
-						size: "sm",
-						disabled: !listName(draft),
-						children: "Save"
-					}),
-					/* @__PURE__ */ jsx(Button, {
-						type: "button",
-						size: "sm",
-						variant: "ghost",
-						onClick: () => setEditing(null),
-						children: "Cancel"
-					})
-				]
-			}) }, l.name) : /* @__PURE__ */ jsxs("li", {
-				className: "flex flex-wrap items-center gap-x-3 gap-y-1",
-				children: [
-					/* @__PURE__ */ jsxs("span", {
-						className: "text-foreground-intense min-w-0 flex-1 break-words",
-						children: [
-							l.name,
-							" ",
-							/* @__PURE__ */ jsxs("span", {
-								className: "text-foreground-muted text-sm whitespace-nowrap",
-								children: [
-									"· ",
-									l.n,
-									" record",
-									l.n > 1 ? "s" : ""
-								]
-							})
-						]
-					}),
-					/* @__PURE__ */ jsx(Button, {
-						size: "sm",
-						variant: "ghost",
-						disabled: busy,
-						"aria-label": `Rename ${l.name}`,
-						onClick: () => {
-							setDraft(l.name);
-							setEditing(l.name);
-							setMsg("");
-						},
-						children: "Rename"
-					}),
-					/* @__PURE__ */ jsx(Button, {
-						size: "sm",
-						variant: "ghost",
-						disabled: busy,
-						"aria-label": `Delete ${l.name}`,
-						onClick: () => setDeleting(l.name),
-						children: "Delete…"
-					})
-				]
-			}, l.name))
+			children: lists.map((l) => {
+				const pinned = saved.includes(l.name.toLowerCase());
+				return editing === l.name ? /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsxs("form", {
+					className: "flex flex-wrap items-center gap-2",
+					onSubmit: (e) => {
+						e.preventDefault();
+						rename(l.name);
+					},
+					children: [
+						/* @__PURE__ */ jsx(Input, {
+							"aria-label": `Name of ${l.name}`,
+							autoFocus: true,
+							maxLength: 40,
+							value: draft,
+							onChange: (e) => setDraft(e.target.value),
+							className: "min-w-40 flex-1"
+						}),
+						/* @__PURE__ */ jsx(Button, {
+							type: "submit",
+							size: "sm",
+							disabled: !listName(draft),
+							children: "Save"
+						}),
+						/* @__PURE__ */ jsx(Button, {
+							type: "button",
+							size: "sm",
+							variant: "ghost",
+							"aria-label": `Delete ${l.name}`,
+							onClick: () => {
+								setEditing(null);
+								setDeleting(l.name);
+							},
+							children: "Delete…"
+						}),
+						/* @__PURE__ */ jsx(Button, {
+							type: "button",
+							size: "sm",
+							variant: "ghost",
+							onClick: () => setEditing(null),
+							children: "Cancel"
+						})
+					]
+				}) }, l.name) : /* @__PURE__ */ jsxs("li", {
+					className: "flex items-center gap-x-1",
+					children: [
+						/* @__PURE__ */ jsxs("span", {
+							className: "text-foreground-muted w-7 shrink-0 font-mono text-sm tabular-nums",
+							children: [l.n, /* @__PURE__ */ jsx("span", {
+								className: "sr-only",
+								children: " on"
+							})]
+						}),
+						/* @__PURE__ */ jsx("span", {
+							className: "text-foreground-intense min-w-0 flex-1 break-words",
+							children: l.name
+						}),
+						/* @__PURE__ */ jsx(Button, {
+							size: "sm",
+							variant: pinned ? "ghost" : "primary-outline",
+							className: "w-18",
+							"aria-label": `${pinned ? "Unpin" : "Pin"} ${l.name}`,
+							onClick: () => saveSettings({ savedLists: pinned ? unsaveList(saved, l.name) : saveList(saved, l.name) }),
+							children: pinned ? "Unpin" : "Pin"
+						}),
+						/* @__PURE__ */ jsx(Button, {
+							size: "sm",
+							variant: "ghost",
+							className: "-me-3",
+							disabled: busy,
+							"aria-label": `Edit ${l.name}`,
+							onClick: () => {
+								setDraft(l.name);
+								setEditing(l.name);
+								setMsg("");
+							},
+							children: "Edit"
+						})
+					]
+				}, l.name);
+			})
 		}),
 		/* @__PURE__ */ jsx("p", {
 			role: "status",
@@ -6024,6 +6089,7 @@ function ListsSection() {
 			yes: "Delete list",
 			onYes: () => {
 				const name = deleting;
+				if (saved.includes(name.toLowerCase())) saveSettings({ savedLists: unsaveList(saved, name) });
 				each(name, (latest) => removeListPatch(latest, name), `Deleted ${name}. Its records are still on the wall.`);
 			},
 			onClose: () => setDeleting(null)
@@ -6478,12 +6544,12 @@ function SettingsSheet({ open, at, onClose }) {
 							keepMounted: true,
 							className: "flex flex-col gap-8",
 							children: [
+								/* @__PURE__ */ jsx(ListsSection, {}),
 								/* @__PURE__ */ jsx(DiscogsSection, { focus: at === "discogs" }),
 								/* @__PURE__ */ jsx(LibrarySection, {
 									lib,
 									onImport: () => setView("import")
-								}),
-								/* @__PURE__ */ jsx(ListsSection, {})
+								})
 							]
 						}),
 						/* @__PURE__ */ jsx(TabsContent, {
@@ -11889,6 +11955,9 @@ function App() {
 					busy: isBusy,
 					onOpen: setOpenId,
 					onAdd: canEdit ? () => setAdding(true) : void 0,
+					saved: savedLists(settings),
+					onSaveList: canEdit ? (name) => saveSettings({ savedLists: saveList(savedLists(settings), name) }) : void 0,
+					onUnsaveList: canEdit ? (name) => saveSettings({ savedLists: unsaveList(savedLists(settings), name) }) : void 0,
 					onShare: hasDownloads ? setSharing : void 0,
 					welcome: canEdit && settingsLoaded && !settings.welcomeDismissed && /* @__PURE__ */ jsx(Welcome, {
 						discogsDone: discogsOn,
@@ -12493,6 +12562,7 @@ overflow:hidden}
 .me-2{margin-inline-end:calc(var(--spacing) * 2)}
 .me-3{margin-inline-end:calc(var(--spacing) * 3)}
 .-mt-1{margin-top:calc(var(--spacing) * -1)}
+.-mt-1\.5{margin-top:calc(var(--spacing) * -1.5)}
 .mt-0\.5{margin-top:calc(var(--spacing) * .5)}
 .mt-1{margin-top:var(--spacing)}
 .mt-1\.5{margin-top:calc(var(--spacing) * 1.5)}
@@ -12775,6 +12845,10 @@ overflow:hidden}
 .rounded-sm{border-radius:var(--radius-sm)}
 .rounded-xl{border-radius:var(--radius-xl)}
 .rounded-xs{border-radius:var(--radius-xs)}
+.rounded-e-none{border-start-end-radius:0;
+border-end-end-radius:0}
+.rounded-e-sm{border-start-end-radius:var(--radius-sm);
+border-end-end-radius:var(--radius-sm)}
 .rounded-t-none{border-top-left-radius:0;
 border-top-right-radius:0}
 .rounded-b-\[inherit\]{border-bottom-right-radius:inherit;
@@ -12896,6 +12970,7 @@ border-style:dashed}
 .ps-4{padding-inline-start:calc(var(--spacing) * 4)}
 .ps-4\!{padding-inline-start:calc(var(--spacing) * 4)!important}
 .ps-5{padding-inline-start:calc(var(--spacing) * 5)}
+.pe-1\!{padding-inline-end:var(--spacing)!important}
 .pe-2{padding-inline-end:calc(var(--spacing) * 2)}
 .pe-2\.5{padding-inline-end:calc(var(--spacing) * 2.5)}
 .pe-4\!{padding-inline-end:calc(var(--spacing) * 4)!important}
@@ -13048,7 +13123,11 @@ box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-of
 box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}
 .shadow-xs{--tw-shadow:0 1px 4px 0 var(--tw-shadow-color,var(--shadow-color));
 box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}
-.ring,.ring-1{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);
+.ring{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);
+box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}
+.ring-0{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(0px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);
+box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}
+.ring-1{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);
 box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}
 .ring-2{--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);
 box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}
@@ -13375,6 +13454,10 @@ background-color:var(--background-muted)}
 position:absolute}
 .after\:-inset-2\.5:after{content:var(--tw-content);
 inset:calc(var(--spacing) * -2.5)}
+.after\:inset-x-0:after{content:var(--tw-content);
+inset-inline:0}
+.after\:-inset-y-1:after{content:var(--tw-content);
+inset-block:calc(var(--spacing) * -1)}
 .after\:top-full:after{content:var(--tw-content);
 top:100%}
 .after\:bottom-full:after{content:var(--tw-content);
@@ -13408,6 +13491,7 @@ content:var(--tw-content)}
 .hover\:bg-background-muted:hover{background-color:var(--background-muted)}
 .hover\:text-foreground:hover{color:var(--foreground)}
 .hover\:text-foreground-intense:hover{color:var(--foreground-intense)}
+.hover\:text-ink:hover{color:var(--ink)}
 .hover\:text-primary-foreground:hover{color:var(--primary-foreground)}
 .hover\:underline:hover{text-decoration-line:underline}
 :is(.\*\:hover\:z-2>*):hover{z-index:2}
@@ -13506,6 +13590,7 @@ box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-of
 .has-data-pressed\:bg-background:has([data-pressed]){background-color:var(--background)}
 .has-data-pressed\:ring-3:has([data-pressed]){--tw-ring-shadow:var(--tw-ring-inset, ) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color,currentcolor);
 box-shadow:var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow)}
+.has-data-pressed\:ring-border-emphasis:has([data-pressed]){--tw-ring-color:var(--border-emphasis)}
 .has-data-pressed\:ring-ring-input:has([data-pressed]){--tw-ring-color:var(--focus-ring-input)}
 .has-data-invalid\:has-data-pressed\:border-transparent:has([data-invalid]):has([data-pressed]){border-color:#0000}
 .has-data-invalid\:has-data-pressed\:bg-background:has([data-invalid]):has([data-pressed]){background-color:var(--background)}
@@ -14055,6 +14140,8 @@ margin:-1px;
 padding:0;
 position:absolute;
 overflow:hidden}
+.max-sm\:-mt-1{margin-top:calc(var(--spacing) * -1)}
+.max-sm\:-mt-2{margin-top:calc(var(--spacing) * -2)}
 .max-sm\:mb-3{margin-bottom:calc(var(--spacing) * 3)}
 .max-sm\:mb-4{margin-bottom:calc(var(--spacing) * 4)}
 .max-sm\:hidden{display:none}
@@ -14088,6 +14175,7 @@ inset-block:calc(var(--spacing) * -1)}
 .sm\:col-start-3{grid-column-start:3}
 .sm\:row-start-1{grid-row-start:1}
 .sm\:mt-0{margin-top:0}
+.sm\:mt-1{margin-top:var(--spacing)}
 .sm\:hidden{display:none}
 .sm\:size-4{width:calc(var(--spacing) * 4);
 height:calc(var(--spacing) * 4)}

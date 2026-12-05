@@ -112,7 +112,7 @@ With `ArtifactData`, `set` the document `settings` / `site` on `WALL_URL`:
   "taskId": "<TASK_ID>",
   "url": "<WALL_URL>",
   "discogs": {},
-  "dataVersion": 3
+  "dataVersion": 4
 }
 ```
 
@@ -168,6 +168,9 @@ The wall's background task checks for new releases (background-task part E), and
 
    **Upgrade 3** (from v1.0.x):
    - *Keep the token's last 4 characters private.* Walls before 1.1 kept them in the shared `settings/site` (`discogs.last4`), where everyone the wall is shared with can read them. `get` `settings/site`: if `discogs.last4` is a non-empty string, `set` the document `discogsHint` in the collection `data/users/me` to `{"last4": <it>}` (the person's private data; Settings shows it beside their token). Then, if `discogs.last4` is there at all, `update` `settings/site` with `{"discogs": {"last4": {"__delete__": true}}}` (pin to its version).
+
+   **Upgrade 4** (from v1.1.x):
+   - *Keep the lists already on the wall.* From 1.2 a list gets a chip only once it's saved (`savedLists`). `get` `settings/site`: if it has no `savedLists` field, `list` `records` and collect the names in every record's `lists` (leave out records with `deleted: true`), each as lowercase with its spaces tidied and each once, then `update` `settings/site` with `{"savedLists": [<those names>]}` (pin to its version), an empty list if there are none. If `savedLists` is already there, leave it.
 
 6. **Chat skill.** Read the number on the "Skill version" line of the downloaded `skills/vinyl-wall/SKILL.md`. If it's higher than `skillVersion` in `settings/site` (missing means `0`), offer the skill as in setup step 7, saying it replaces their saved copy, and `update` `skillVersion` if they save it. Otherwise skip this.
 7. **Unused images (only if the person asks to tidy up).** List the page's assets (`Artifact` `action: "list"`, `scope: "assets"`) and find ids that no record (`coverAsset`, `coverOriginal`) and no setting (`settings/site` `bg.assetId`, `uploads[].id`) refers to. Show them to the person and delete only the ones they approve.

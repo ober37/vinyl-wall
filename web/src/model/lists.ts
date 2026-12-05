@@ -46,3 +46,15 @@ export function mergeLists(wall: Rec, file: unknown): string[] | null {
   const add = listsOf({ id: '', lists: file }).filter((x) => !onList(wall, x))
   return add.length ? [...listsOf(wall), ...add] : null
 }
+
+// Saved lists (#230): only a list saved from search gets a chip on the wall. `settings/site.savedLists` keeps their keys
+// (lowercase, spaces tidied); a saved list no record is on any more shows nothing
+export function savedLists(settings: Record<string, unknown>): string[] {
+  const v = settings.savedLists
+  return [...new Set((Array.isArray(v) ? v : []).map(listKey).filter(Boolean))]
+}
+export const saveList = (saved: string[], name: string) => (saved.includes(listKey(name)) ? saved : [...saved, listKey(name)])
+export const unsaveList = (saved: string[], name: string) => saved.filter((x) => x !== listKey(name))
+// a rename keeps a saved list saved, under its new name; renaming onto another saved list leaves one
+export const renameSaved = (saved: string[], from: string, to: string) =>
+  saved.includes(listKey(from)) ? saveList(unsaveList(saved, from), to) : saved

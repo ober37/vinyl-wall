@@ -1,7 +1,7 @@
 // Lists (#215): names on records, a filter that shows every status, rename and delete, and the library file
 import { describe, expect, it } from 'vitest'
-import { shownList } from './filter'
-import { addListPatch, allLists, listsOf, removeListPatch, renameListPatch } from './lists'
+import { listsToSave, shownList } from './filter'
+import { addListPatch, allLists, listsOf, removeListPatch, renameListPatch, renameSaved, saveList, savedLists, unsaveList } from './lists'
 import { exportFile, fillPatch, importable } from './library'
 import type { Rec } from './record'
 
@@ -36,6 +36,25 @@ describe('lists', () => {
     // every word still has to be on the record somewhere: a list word and a title
     expect(ids(shownList(recs, [], 'aoty26 wish').list)).toEqual(['wish'])
     expect(ids(shownList(recs, [], 'aoty26 own2').list)).toEqual([])
+  })
+  it('saved lists (#230): tidied keys, save, unsave, and a rename keeps one saved', () => {
+    expect(savedLists({ savedLists: [' LW  AOTY26', 'lw aoty26', 3, '', 'Jazz'] })).toEqual(['lw aoty26', 'jazz'])
+    expect(savedLists({})).toEqual([])
+    expect(saveList(['jazz'], ' LW AOTY26 ')).toEqual(['jazz', 'lw aoty26'])
+    expect(saveList(['jazz'], 'JAZZ')).toEqual(['jazz'])
+    expect(unsaveList(['jazz', 'lw aoty26'], 'LW AOTY26')).toEqual(['jazz'])
+    expect(renameSaved(['jazz', 'lw aoty26'], L, 'Loudwire 2026')).toEqual(['jazz', 'loudwire 2026'])
+    expect(renameSaved(['jazz'], L, 'Loudwire 2026')).toEqual(['jazz'])
+    expect(renameSaved(['jazz', 'lw aoty26'], L, 'Jazz')).toEqual(['jazz'])
+  })
+  it('search offers unsaved lists whose name holds the whole search, at most three (#230)', () => {
+    expect(listsToSave(recs, 'aoty', []).map((l) => l.name)).toEqual([L])
+    expect(listsToSave(recs, ' AOTŸ26 ', []).map((l) => l.name)).toEqual([L])
+    expect(listsToSave(recs, 'aoty', ['lw aoty26'])).toEqual([])
+    expect(listsToSave(recs, 'aoty jazz', [])).toEqual([])
+    expect(listsToSave(recs, '', [])).toEqual([])
+    const many = ['Jazz 1', 'Jazz 2', 'Jazz 3', 'Jazz 4'].map((x, i) => R('j' + i, { lists: [x] }))
+    expect(listsToSave(many, 'jazz', [])).toHaveLength(3)
   })
   it('ignores a picked list no record has', () => {
     expect(ids(shownList(recs, [], '', undefined, ['Gone']).list)).toEqual(['own', 'own2', 'ord', 'wish'])
