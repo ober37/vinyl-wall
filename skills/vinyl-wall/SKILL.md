@@ -1,11 +1,11 @@
 ---
 name: vinyl-wall
-description: Add, update or research records on the person's Vinyl Wall (a published artifact) from a chat, often from photos of the record. Use whenever they ask to add, hang, log or change a record, an order or a wanted album on their wall, or to research one of its records and save what you found, or to merge two records of one album, or to note an album they saw in a shop, or to put a published list of albums (from a link) on the wall as a list. Also use it to add, find or change the record shops the wall checks first ("find record shops near me").
+description: Add, update or research records on the person's Vinyl Wall (a published artifact) from a chat, often from photos of the record. Use whenever they ask to add, hang, log or change a record, an order or a wanted album on their wall, or to research one of its records and save what you found, or to merge two records of one album, or to note an album they saw in a shop, or to put a published list of albums (from a link) on the wall as a list, or to add albums they've been streaming on Spotify. Also use it to add, find or change the record shops the wall checks first ("find record shops near me").
 ---
 
 # Adding records to a Vinyl Wall
 
-Skill version 33.
+Skill version 34.
 
 The wall is a published artifact. Its records are documents in the page's `records` collection, read and written with `ArtifactData` on the wall's URL. If the chat wasn't started from the wall, find it with `Artifact` `action: "list"` (titled "Vinyl Wall" or the person's own title), or ask.
 
@@ -127,6 +127,17 @@ When they give you a link to a published list of albums (a year-end list, like o
    If a write fails on a version conflict, `get` that record again and redo it. Then tell them in a line what you tagged and added, and that the new records' covers fill in after they open the wall.
 
 Running the same list again finds every album already on it and writes nothing; say so.
+
+## Albums from Spotify
+
+When they ask to add what they've been streaming on Spotify ("add my recent Spotify albums"), offer albums for them to pick; never add any they didn't pick.
+
+1. **Search.** Use the Spotify connector's `search` (if it isn't connected, say so and stop). Ask it for their saved albums ("my saved albums"), and when they mention recent listening, also for the albums they've played lately. Take album results only, each album once. A search returns at most 20 results with no paging, and results carry no date; when they come back truncated (`RESULTS_TRUNCATED`), say you've shown a sample and that a narrower ask (an artist, a genre, a year) finds more.
+2. **Match.** `list` `records` and leave out any with `deleted: true`. Drop every album that matches a record, whatever its status, by the matching in A list from a link (artist and title the same once tidied). Keep an album that's close to a record by that artist but not the same once tidied, and mark it as maybe that record.
+3. **Offer.** Show what's left as a numbered list, `Artist – Album (year)`, with the maybes noted. If nothing's left, say everything they've been streaming is already on the wall. Ask which to add (numbers, "all" or none) and whether to put them on a list.
+4. **Add only the picked ones,** in one `ArtifactData` `batch`: `set` each as in A new record, with `status: "stream"`, `notes: []`, `added`, `priority: 2`, `needsEnrich: true`, the artist and title as Spotify gives them (an edition suffix like "(Remastered)" dropped), and `lists: [<the name>]` when they named a list (spelled as the wall already spells it; pin a new list as A list from a link does). Leave out `listen`: the background task finds the album's links. No `needsSync`: streaming records never go to Discogs.
+
+   Then tell them in a line what you added, and that covers fill in after they open the wall. Asking again offers only albums still not on the wall.
 
 ## The shop's website
 
