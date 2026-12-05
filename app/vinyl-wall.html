@@ -6062,6 +6062,7 @@ function ListsSection() {
 						/* @__PURE__ */ jsx(Button, {
 							size: "sm",
 							variant: pinned ? "ghost" : "primary-outline",
+							className: "w-18",
 							"aria-label": `${pinned ? "Unpin" : "Pin"} ${l.name}`,
 							onClick: () => saveSettings({ savedLists: pinned ? unsaveList(saved, l.name) : saveList(saved, l.name) }),
 							children: pinned ? "Unpin" : "Pin"

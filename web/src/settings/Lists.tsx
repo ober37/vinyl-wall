@@ -84,10 +84,12 @@ export function ListsSection() {
                     {pinned && ' · pinned'}
                   </span>
                 </span>
-                {/* Pin in the accent's outline, Unpin quiet, so the two read apart at a glance */}
+                {/* Pin in the accent's outline, Unpin quiet, so the two read apart at a glance; one width for both, so the
+                    rows line up */}
                 <Button
                   size="sm"
                   variant={pinned ? 'ghost' : 'primary-outline'}
+                  className="w-18"
                   aria-label={`${pinned ? 'Unpin' : 'Pin'} ${l.name}`}
                   onClick={() => saveSettings({ savedLists: pinned ? unsaveList(saved, l.name) : saveList(saved, l.name) })}
                 >
