@@ -6040,24 +6040,18 @@ function ListsSection() {
 						})
 					]
 				}) }, l.name) : /* @__PURE__ */ jsxs("li", {
-					className: "flex flex-wrap items-center gap-x-3 gap-y-1",
+					className: "flex items-center gap-x-1",
 					children: [
 						/* @__PURE__ */ jsxs("span", {
+							className: "text-foreground-muted w-7 shrink-0 font-mono text-sm tabular-nums",
+							children: [l.n, /* @__PURE__ */ jsx("span", {
+								className: "sr-only",
+								children: " on"
+							})]
+						}),
+						/* @__PURE__ */ jsx("span", {
 							className: "text-foreground-intense min-w-0 flex-1 break-words",
-							children: [
-								l.name,
-								" ",
-								/* @__PURE__ */ jsxs("span", {
-									className: "text-foreground-muted text-sm whitespace-nowrap",
-									children: [
-										"· ",
-										l.n,
-										" record",
-										l.n > 1 ? "s" : "",
-										pinned && " · pinned"
-									]
-								})
-							]
+							children: l.name
 						}),
 						/* @__PURE__ */ jsx(Button, {
 							size: "sm",
@@ -6070,6 +6064,7 @@ function ListsSection() {
 						/* @__PURE__ */ jsx(Button, {
 							size: "sm",
 							variant: "ghost",
+							className: "-me-3",
 							disabled: busy,
 							"aria-label": `Edit ${l.name}`,
 							onClick: () => {

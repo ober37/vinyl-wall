@@ -147,7 +147,6 @@ describe('lists', () => {
     await user.click(within(sheet).getByRole('tab', { name: /^Library/ }))
     await user.click(within(sheet).getByRole('button', { name: 'Pin ' + L }))
     await waitFor(() => expect(fake.store.settings.site.savedLists).toEqual([L.toLowerCase()]))
-    expect(within(sheet).getByText(/pinned/)).toBeTruthy()
     await user.click(within(sheet).getByRole('button', { name: 'Unpin ' + L }))
     await waitFor(() => expect(fake.store.settings.site.savedLists).toEqual([]))
   })
