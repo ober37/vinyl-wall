@@ -1,11 +1,11 @@
 ---
 name: vinyl-wall
-description: Add, update or research records on the person's Vinyl Wall (a published artifact) from a chat, often from photos of the record. Use whenever they ask to add, hang, log or change a record, an order or a wanted album on their wall, or to research one of its records and save what you found, or to merge two records of one album, or to note an album they saw in a shop, or to put a published list of albums (from a link) on the wall as a list, or to add albums they've been streaming on Spotify. Also use it to add, find or change the record shops the wall checks first ("find record shops near me").
+description: Add, update or research records on the person's Vinyl Wall (a published artifact) from a chat, often from photos of the record. Use whenever they ask to add, hang, log or change a record, an order or a wanted album on their wall, or to research one of its records and save what you found, or to merge two records of one album, or to note an album they saw in a shop, or to put a published list of albums (from a link) on the wall as a list, or to add albums they've been streaming on Spotify, or to change a record's YouTube Music or Spotify album link. Also use it to add, find or change the record shops the wall checks first ("find record shops near me").
 ---
 
 # Adding records to a Vinyl Wall
 
-Skill version 34.
+Skill version 35.
 
 The wall is a published artifact. Its records are documents in the page's `records` collection, read and written with `ArtifactData` on the wall's URL. If the chat wasn't started from the wall, find it with `Artifact` `action: "list"` (titled "Vinyl Wall" or the person's own title), or ask.
 
@@ -99,6 +99,15 @@ A record they only stream has `status: "stream"` and no copy of its own; add one
 - Wanted, or on order, to streaming: `status: "stream"`, note `"Moved to streaming."`.
 - Owned to streaming (they sold their copy but still stream it): `status: "stream"`, note `"Sold. Streaming it now."`, and empty `buyLinks` on the record and on each `moreCopies` entry. Leave Discogs alone: the wall never takes a sold record off it.
 - Streaming to wanted: `status: "wish"`, note `"Graduated from streaming to the hunt."`, `needsSync: true`. To ordered or owned, as for a wanted record they ordered or got.
+
+## Listen on links
+
+A record's Listen on links open the album on YouTube Music and Spotify. The background task finds them, but it can miss an album or pick an edition they don't want (the 2009 remaster where they want the 2019 Mix). When they ask to change one, set it by hand:
+
+- **YouTube Music:** the album's link looks like `music.youtube.com/playlist?list=OLAK5uy_…`; save the `list` value (it starts `OLAK5uy_`) as `listenYtm`. A `PL…` playlist, a `watch?v=` video or a song isn't an album: say so, and ask for the album's own link (on YouTube Music, open the album, then Share → Copy link). Don't search YouTube Music for it: it hides albums from cloud searches, so ask them for the link.
+- **Spotify:** the album's link looks like `open.spotify.com/album/<22 letters and digits>` (drop anything after `?`); save those 22 characters as `listenSpotify`. A track, playlist or artist link isn't an album: say so. If they'd rather you find it, use the Spotify connector's `search` and confirm the album with them before saving.
+
+`get` the record and `update` it with `if_version` and the field. No `needsSync` or `needsEnrich`. The background task never changes these two fields, not even after the record is retitled. To go back to the link the background task found, `update` the field to `""`. Tell them in a line which link changed.
 
 ## Lists
 

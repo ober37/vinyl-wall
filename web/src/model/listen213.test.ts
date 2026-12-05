@@ -68,4 +68,13 @@ describe('saved links', () => {
     expect(ytMusicUrl({ ...abbey, listen: { ytm: 'x"><script>' } })).toMatch(/\/search\?q=/)
     expect(spotifySaved({ ...abbey, listen: { spotify: '../../evil' } })).toBe('')
   })
+  it('an album set by hand from chat wins over the one found, even while a retitled record waits (#220)', () => {
+    const mine = { ...abbey, listenYtm: 'OLAK5uy_mVg2AuWkSsd9fJ8p3P1i2u9Ty4ZJpZ7DQ', listenSpotify: '4iQsCYGQlm9ZWIiPJJn5Fc' }
+    expect(ytMusicUrl(mine)).toBe('https://music.youtube.com/playlist?list=OLAK5uy_mVg2AuWkSsd9fJ8p3P1i2u9Ty4ZJpZ7DQ')
+    expect(spotifySaved(mine)).toBe('https://open.spotify.com/album/4iQsCYGQlm9ZWIiPJJn5Fc')
+    expect(spotifySaved({ ...mine, relook: true })).toBe('https://open.spotify.com/album/4iQsCYGQlm9ZWIiPJJn5Fc')
+    // cleared, the found one is back; a bad id is never used
+    expect(spotifySaved({ ...mine, listenSpotify: '' })).toBe('https://open.spotify.com/album/0ETFjACtuP2ADo6LFhL6HN')
+    expect(ytMusicUrl({ ...mine, listenYtm: 'x"><script>' })).toBe('https://music.youtube.com/playlist?list=OLAK5uy_l4Z8njnOK_Q-MOVqKoq9tU98JqO20Mvnw')
+  })
 })
