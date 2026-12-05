@@ -2,17 +2,18 @@ import { useState } from 'react'
 import { Button } from '@appica/ui-react/button'
 import { Fieldset, FieldsetLegend } from '@appica/ui-react/fieldset'
 import { Input } from '@appica/ui-react/input'
-import { allLists, LIST_MAX, listName, onList, removeListPatch, renameListPatch, renameSaved, savedLists, unsaveList } from '../model/lists'
+import { allLists, LIST_MAX, listName, onList, removeListPatch, renameListPatch, renameSaved, saveList, savedLists, unsaveList } from '../model/lists'
 import type { Rec } from '../model/record'
 import { useRuntime } from '../runtime/runtime'
 import { Confirm } from '../sheet/Confirm'
 
-// Settings' lists (#215): each with how many records are on it, to rename or delete. A list is only its name on its records,
+// Settings' lists (#215): each with how many records are on it, to put on the wall or take off (#230), rename or delete. A list is only its name on its records,
 // so both write each of them; deleting takes the name off and never removes a record. A saved list (#230) stays saved when
 // renamed, and stops being saved when deleted
 export function ListsSection() {
   const { records, mutate, settings, saveSettings } = useRuntime()
   const lists = allLists(records)
+  const saved = savedLists(settings)
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const [deleting, setDeleting] = useState<string | null>(null)
@@ -31,7 +32,6 @@ export function ListsSection() {
     const to = listName(draft)
     setEditing(null)
     if (!to || to === from) return
-    const saved = savedLists(settings)
     if (saved.includes(from.toLowerCase())) saveSettings({ savedLists: renameSaved(saved, from, to) })
     each(from, (latest) => renameListPatch(latest, from, to), `Renamed to ${to}.`)
   }
@@ -65,8 +65,22 @@ export function ListsSection() {
             ) : (
               <li key={l.name} className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="text-foreground-intense min-w-0 flex-1 break-words">
-                  {l.name} <span className="text-foreground-muted text-sm whitespace-nowrap">· {l.n} record{l.n > 1 ? 's' : ''}</span>
+                  {l.name}{' '}
+                  <span className="text-foreground-muted text-sm whitespace-nowrap">
+                    · {l.n} record{l.n > 1 ? 's' : ''}
+                    {saved.includes(l.name.toLowerCase()) && ' · on the wall'}
+                  </span>
                 </span>
+                {/* put a list on the wall as a chip, or take it off (#230); search can save one too, and the chip's × removes it */}
+                {saved.includes(l.name.toLowerCase()) ? (
+                  <Button size="sm" variant="ghost" aria-label={`Take ${l.name} off the wall`} onClick={() => saveSettings({ savedLists: unsaveList(saved, l.name) })}>
+                    Take off the wall
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="ghost" aria-label={`Put ${l.name} on the wall`} onClick={() => saveSettings({ savedLists: saveList(saved, l.name) })}>
+                    Put on the wall
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="ghost"
@@ -97,7 +111,6 @@ export function ListsSection() {
         yes="Delete list"
         onYes={() => {
           const name = deleting!
-          const saved = savedLists(settings)
           if (saved.includes(name.toLowerCase())) saveSettings({ savedLists: unsaveList(saved, name) })
           each(name, (latest) => removeListPatch(latest, name), `Deleted ${name}. Its records are still on the wall.`)
         }}

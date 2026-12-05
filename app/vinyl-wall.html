@@ -5966,6 +5966,7 @@ function ShopsSection() {
 function ListsSection() {
 	const { records, mutate, settings, saveSettings } = useRuntime();
 	const lists = allLists(records);
+	const saved = savedLists(settings);
 	const [editing, setEditing] = useState(null);
 	const [draft, setDraft] = useState("");
 	const [deleting, setDeleting] = useState(null);
@@ -5982,7 +5983,6 @@ function ListsSection() {
 		const to = listName(draft);
 		setEditing(null);
 		if (!to || to === from) return;
-		const saved = savedLists(settings);
 		if (saved.includes(from.toLowerCase())) saveSettings({ savedLists: renameSaved(saved, from, to) });
 		each(from, (latest) => renameListPatch(latest, from, to), `Renamed to ${to}.`);
 	};
@@ -6036,10 +6036,24 @@ function ListsSection() {
 									"· ",
 									l.n,
 									" record",
-									l.n > 1 ? "s" : ""
+									l.n > 1 ? "s" : "",
+									saved.includes(l.name.toLowerCase()) && " · on the wall"
 								]
 							})
 						]
+					}),
+					saved.includes(l.name.toLowerCase()) ? /* @__PURE__ */ jsx(Button, {
+						size: "sm",
+						variant: "ghost",
+						"aria-label": `Take ${l.name} off the wall`,
+						onClick: () => saveSettings({ savedLists: unsaveList(saved, l.name) }),
+						children: "Take off the wall"
+					}) : /* @__PURE__ */ jsx(Button, {
+						size: "sm",
+						variant: "ghost",
+						"aria-label": `Put ${l.name} on the wall`,
+						onClick: () => saveSettings({ savedLists: saveList(saved, l.name) }),
+						children: "Put on the wall"
 					}),
 					/* @__PURE__ */ jsx(Button, {
 						size: "sm",
@@ -6075,7 +6089,6 @@ function ListsSection() {
 			yes: "Delete list",
 			onYes: () => {
 				const name = deleting;
-				const saved = savedLists(settings);
 				if (saved.includes(name.toLowerCase())) saveSettings({ savedLists: unsaveList(saved, name) });
 				each(name, (latest) => removeListPatch(latest, name), `Deleted ${name}. Its records are still on the wall.`);
 			},
