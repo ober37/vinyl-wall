@@ -4942,54 +4942,55 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 	};
 	return /* @__PURE__ */ jsxs(Fragment$1, { children: [/* @__PURE__ */ jsxs("header", {
 		className: `mb-8 flex flex-col gap-2 max-sm:gap-3 ${lowHang ? "max-sm:mb-3" : "max-sm:mb-4"}`,
-		children: [/* @__PURE__ */ jsxs("div", {
-			className: "flex items-start justify-between gap-6 max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-4",
-			children: [/* @__PURE__ */ jsx("h1", {
-				className: "font-display text-ink -ms-[0.045em] min-w-0 text-[clamp(2.25rem,7vw,4.25rem)] leading-none font-extrabold tracking-wide text-balance break-words uppercase",
-				children: title
-			}), /* @__PURE__ */ jsx(TipGroup, { children: /* @__PURE__ */ jsxs("div", {
-				className: "flex shrink-0 items-center gap-2 max-sm:self-end",
-				children: [
-					gear,
-					records.length > 0 && /* @__PURE__ */ jsx(Tip, {
-						label: "Search the wall",
-						children: /* @__PURE__ */ jsx(Button, {
-							ref: searchBtn,
-							size: "icon-md",
-							variant: "outline",
-							"aria-label": "Search the wall",
-							"aria-expanded": searching,
-							"aria-controls": "wall-search",
-							className: "bg-wall/70 rounded-full before:rounded-full before:bg-transparent",
-							onClick: () => searching ? closeSearch() : setSearching(true),
-							children: /* @__PURE__ */ jsx(SearchIcon, {})
-						})
-					}),
-					onShare && list.length > 0 && /* @__PURE__ */ jsx(Tip, {
-						label: "Share your wall",
-						children: /* @__PURE__ */ jsx(Button, {
-							size: "icon-md",
-							variant: "outline",
-							"aria-label": "Share your wall",
-							className: "bg-wall/70 rounded-full before:rounded-full before:bg-transparent",
-							onClick: () => onShare({
-								list,
-								total: records.length - (on.includes("str") || listsOn.length ? 0 : n.str || 0),
-								filtered: on.length > 0 || listsOn.length > 0 || syncOnly || seenOnly,
-								searched: searching && !!q.trim()
-							}),
-							children: /* @__PURE__ */ jsx(ShareIcon, {})
-						})
-					}),
-					tools
-				]
-			}) })]
-		}), /* @__PURE__ */ jsxs("div", {
-			className: "flex items-start justify-between gap-3",
-			children: [/* @__PURE__ */ jsxs("div", {
-				className: "min-w-0 flex-1",
-				children: [
-					/* @__PURE__ */ jsxs("div", {
+		children: [
+			/* @__PURE__ */ jsxs("div", {
+				className: "flex items-start justify-between gap-6 max-sm:flex-col-reverse max-sm:items-stretch max-sm:gap-4",
+				children: [/* @__PURE__ */ jsx("h1", {
+					className: "font-display text-ink -ms-[0.045em] min-w-0 text-[clamp(2.25rem,7vw,4.25rem)] leading-none font-extrabold tracking-wide text-balance break-words uppercase",
+					children: title
+				}), /* @__PURE__ */ jsx(TipGroup, { children: /* @__PURE__ */ jsxs("div", {
+					className: "flex shrink-0 items-center gap-2 max-sm:self-end",
+					children: [
+						gear,
+						records.length > 0 && /* @__PURE__ */ jsx(Tip, {
+							label: "Search the wall",
+							children: /* @__PURE__ */ jsx(Button, {
+								ref: searchBtn,
+								size: "icon-md",
+								variant: "outline",
+								"aria-label": "Search the wall",
+								"aria-expanded": searching,
+								"aria-controls": "wall-search",
+								className: "bg-wall/70 rounded-full before:rounded-full before:bg-transparent",
+								onClick: () => searching ? closeSearch() : setSearching(true),
+								children: /* @__PURE__ */ jsx(SearchIcon, {})
+							})
+						}),
+						onShare && list.length > 0 && /* @__PURE__ */ jsx(Tip, {
+							label: "Share your wall",
+							children: /* @__PURE__ */ jsx(Button, {
+								size: "icon-md",
+								variant: "outline",
+								"aria-label": "Share your wall",
+								className: "bg-wall/70 rounded-full before:rounded-full before:bg-transparent",
+								onClick: () => onShare({
+									list,
+									total: records.length - (on.includes("str") || listsOn.length ? 0 : n.str || 0),
+									filtered: on.length > 0 || listsOn.length > 0 || syncOnly || seenOnly,
+									searched: searching && !!q.trim()
+								}),
+								children: /* @__PURE__ */ jsx(ShareIcon, {})
+							})
+						}),
+						tools
+					]
+				}) })]
+			}),
+			/* @__PURE__ */ jsxs("div", {
+				className: "flex items-start justify-between gap-3",
+				children: [/* @__PURE__ */ jsx("div", {
+					className: "min-w-0 flex-1",
+					children: /* @__PURE__ */ jsxs("div", {
 						className: "on-photo flex flex-wrap items-center gap-1.5 py-0.5 sm:py-1",
 						children: [
 							records.length > 0 && /* @__PURE__ */ jsx(ToggleGroup, {
@@ -5062,106 +5063,109 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 										children: [" record", syncingN === 1 ? "" : "s"]
 									}), " syncing"] })
 								]
-							}),
-							wallLists.length > 0 && /* @__PURE__ */ jsxs(ToggleGroup, {
-								multiple: true,
-								"aria-label": "Lists",
-								value: listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x),
-								onValueChange: (v) => setListPick(v),
-								className: "w-full flex-wrap gap-1.5 max-sm:gap-1",
-								children: [/* @__PURE__ */ jsx("span", {
-									"data-slot": "lists-icon",
-									className: "text-ink-2 inline-flex px-0.5 sm:hidden",
-									children: /* @__PURE__ */ jsx(ListIcon, {})
-								}), wallLists.map((l) => {
-									const chip = /* @__PURE__ */ jsxs(Toggle, {
-										value: l.name,
-										"data-slot": "list-chip",
-										className: sideChip + " relative max-w-full max-sm:h-7 max-sm:gap-1 max-sm:px-2! max-sm:font-sans max-sm:text-xs! max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1" + (onUnsaveList ? " rounded-e-none bg-transparent pe-1! ring-0" : ""),
-										children: [
-											/* @__PURE__ */ jsx("span", {
-												className: "inline-flex max-sm:hidden",
-												children: /* @__PURE__ */ jsx(ListIcon, {})
-											}),
-											/* @__PURE__ */ jsx("b", {
-												className: "text-ink font-medium",
-												children: l.n
-											}),
-											/* @__PURE__ */ jsxs("span", {
-												className: "max-w-40 truncate max-sm:max-w-28",
-												children: [/* @__PURE__ */ jsx("span", {
-													className: "sr-only",
-													children: " on "
-												}), l.name]
-											})
-										]
-									}, l.name);
-									return !onUnsaveList ? chip : /* @__PURE__ */ jsxs("span", {
-										className: "bg-wall/70 ring-border has-data-pressed:ring-border-emphasis inline-flex max-w-full min-w-0 items-stretch rounded-sm ring-1",
-										children: [chip, /* @__PURE__ */ jsx("button", {
-											type: "button",
-											"aria-label": `Take ${l.name} off the wall`,
-											onClick: () => onUnsaveList(l.name),
-											className: "text-ink-2 hover:text-ink relative inline-flex w-6 shrink-0 items-center justify-center rounded-e-sm after:absolute after:inset-x-0 after:-inset-y-1",
-											children: /* @__PURE__ */ jsx("svg", {
-												viewBox: "0 0 24 24",
-												fill: "none",
-												stroke: "currentColor",
-												strokeWidth: "2",
-												strokeLinecap: "round",
-												"aria-hidden": "true",
-												className: "size-3",
-												children: /* @__PURE__ */ jsx("path", { d: "M6 6l12 12M18 6L6 18" })
-											})
-										})]
-									}, l.name);
-								})]
 							})
 						]
-					}),
-					searching && /* @__PURE__ */ jsx("div", {
-						role: "search",
-						id: "wall-search",
-						className: "mt-3 flex max-w-md items-center gap-2",
-						children: /* @__PURE__ */ jsx(Input, {
-							type: "search",
-							"aria-label": "Search the wall",
-							placeholder: "Title, artist, label or year",
-							autoFocus: true,
-							autoComplete: "off",
-							enterKeyHint: "search",
-							value: query,
-							onChange: (e) => setQuery(e.target.value),
-							onKeyDown: (e) => e.key === "Escape" && closeSearch(),
-							className: "flex-1 [&::-webkit-search-cancel-button]:appearance-none"
-						})
-					}),
-					searching && onSaveList && toSave.length > 0 && /* @__PURE__ */ jsxs("div", {
-						"data-slot": "save-lists",
-						className: "text-ink-2 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm",
-						children: [/* @__PURE__ */ jsx("span", { children: "Save to the wall:" }), toSave.map((l) => /* @__PURE__ */ jsxs(Button, {
-							size: "sm",
-							variant: "ghost",
-							className: "-ms-1",
-							"aria-label": `Save ${l.name} to the wall`,
-							onClick: () => onSaveList(l.name),
-							children: ["+ ", l.name]
-						}, l.name))]
 					})
-				]
-			}), onAdd && /* @__PURE__ */ jsx(Tip, {
-				label: "Add a record",
-				narrow: true,
-				children: /* @__PURE__ */ jsxs(Button, {
-					onClick: onAdd,
-					className: "ms-auto size-9 shrink-0 rounded-full p-0 max-sm:after:absolute max-sm:after:-inset-1 sm:h-10 sm:w-auto sm:px-4",
-					children: [/* @__PURE__ */ jsx(PlusIcon, {}), /* @__PURE__ */ jsx("span", {
-						className: "max-sm:sr-only",
-						children: "Add a record"
+				}), onAdd && /* @__PURE__ */ jsx(Tip, {
+					label: "Add a record",
+					narrow: true,
+					children: /* @__PURE__ */ jsxs(Button, {
+						onClick: onAdd,
+						className: "ms-auto size-9 shrink-0 rounded-full p-0 max-sm:after:absolute max-sm:after:-inset-1 sm:h-10 sm:w-auto sm:px-4",
+						children: [/* @__PURE__ */ jsx(PlusIcon, {}), /* @__PURE__ */ jsx("span", {
+							className: "max-sm:sr-only",
+							children: "Add a record"
+						})]
+					})
+				})]
+			}),
+			wallLists.length > 0 && /* @__PURE__ */ jsx("div", {
+				className: "on-photo -mt-1.5 max-sm:-mt-2",
+				children: /* @__PURE__ */ jsxs(ToggleGroup, {
+					multiple: true,
+					"aria-label": "Lists",
+					value: listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x),
+					onValueChange: (v) => setListPick(v),
+					className: "w-full flex-wrap gap-1.5 max-sm:gap-1",
+					children: [/* @__PURE__ */ jsx("span", {
+						"data-slot": "lists-icon",
+						className: "text-ink-2 inline-flex px-0.5 sm:hidden",
+						children: /* @__PURE__ */ jsx(ListIcon, {})
+					}), wallLists.map((l) => {
+						const chip = /* @__PURE__ */ jsxs(Toggle, {
+							value: l.name,
+							"data-slot": "list-chip",
+							className: sideChip + " relative max-w-full max-sm:h-7 max-sm:gap-1 max-sm:px-2! max-sm:font-sans max-sm:text-xs! max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1" + (onUnsaveList ? " rounded-e-none bg-transparent pe-1! ring-0" : ""),
+							children: [
+								/* @__PURE__ */ jsx("span", {
+									className: "inline-flex max-sm:hidden",
+									children: /* @__PURE__ */ jsx(ListIcon, {})
+								}),
+								/* @__PURE__ */ jsx("b", {
+									className: "text-ink font-medium",
+									children: l.n
+								}),
+								/* @__PURE__ */ jsxs("span", {
+									className: "max-w-40 truncate max-sm:max-w-28",
+									children: [/* @__PURE__ */ jsx("span", {
+										className: "sr-only",
+										children: " on "
+									}), l.name]
+								})
+							]
+						}, l.name);
+						return !onUnsaveList ? chip : /* @__PURE__ */ jsxs("span", {
+							className: "bg-wall/70 ring-border has-data-pressed:ring-border-emphasis inline-flex max-w-full min-w-0 items-stretch rounded-sm ring-1",
+							children: [chip, /* @__PURE__ */ jsx("button", {
+								type: "button",
+								"aria-label": `Take ${l.name} off the wall`,
+								onClick: () => onUnsaveList(l.name),
+								className: "text-ink-2 hover:text-ink relative inline-flex w-6 shrink-0 items-center justify-center rounded-e-sm after:absolute after:inset-x-0 after:-inset-y-1",
+								children: /* @__PURE__ */ jsx("svg", {
+									viewBox: "0 0 24 24",
+									fill: "none",
+									stroke: "currentColor",
+									strokeWidth: "2",
+									strokeLinecap: "round",
+									"aria-hidden": "true",
+									className: "size-3",
+									children: /* @__PURE__ */ jsx("path", { d: "M6 6l12 12M18 6L6 18" })
+								})
+							})]
+						}, l.name);
 					})]
 				})
-			})]
-		})]
+			}),
+			searching && /* @__PURE__ */ jsx("div", {
+				role: "search",
+				id: "wall-search",
+				className: "flex max-w-md items-center gap-2 sm:mt-1",
+				children: /* @__PURE__ */ jsx(Input, {
+					type: "search",
+					"aria-label": "Search the wall",
+					placeholder: "Title, artist, label or year",
+					autoFocus: true,
+					autoComplete: "off",
+					enterKeyHint: "search",
+					value: query,
+					onChange: (e) => setQuery(e.target.value),
+					onKeyDown: (e) => e.key === "Escape" && closeSearch(),
+					className: "flex-1 [&::-webkit-search-cancel-button]:appearance-none"
+				})
+			}),
+			searching && onSaveList && toSave.length > 0 && /* @__PURE__ */ jsxs("div", {
+				"data-slot": "save-lists",
+				className: "text-ink-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm max-sm:-mt-1",
+				children: [/* @__PURE__ */ jsx("span", { children: "Pin to the wall:" }), toSave.map((l) => /* @__PURE__ */ jsxs(Button, {
+					size: "sm",
+					variant: "ghost",
+					className: "-ms-1",
+					"aria-label": `Pin ${l.name}`,
+					onClick: () => onSaveList(l.name),
+					children: ["+ ", l.name]
+				}, l.name))]
+			})
+		]
 	}), !records.length ? welcome || /* @__PURE__ */ jsx("p", {
 		className: "on-photo text-ink-2 bg-wall/70 border-border-emphasis max-w-xl rounded-(--radius-xs) border border-dashed px-5 py-7 text-sm",
 		children: onAdd ? "Nothing hanging yet. Add a record you own, or one you're hunting for." : "Nothing hanging yet."
@@ -12562,6 +12566,7 @@ overflow:hidden}
 .me-2{margin-inline-end:calc(var(--spacing) * 2)}
 .me-3{margin-inline-end:calc(var(--spacing) * 3)}
 .-mt-1{margin-top:calc(var(--spacing) * -1)}
+.-mt-1\.5{margin-top:calc(var(--spacing) * -1.5)}
 .mt-0\.5{margin-top:calc(var(--spacing) * .5)}
 .mt-1{margin-top:var(--spacing)}
 .mt-1\.5{margin-top:calc(var(--spacing) * 1.5)}
@@ -14139,6 +14144,8 @@ margin:-1px;
 padding:0;
 position:absolute;
 overflow:hidden}
+.max-sm\:-mt-1{margin-top:calc(var(--spacing) * -1)}
+.max-sm\:-mt-2{margin-top:calc(var(--spacing) * -2)}
 .max-sm\:mb-3{margin-bottom:calc(var(--spacing) * 3)}
 .max-sm\:mb-4{margin-bottom:calc(var(--spacing) * 4)}
 .max-sm\:hidden{display:none}
@@ -14172,6 +14179,7 @@ inset-block:calc(var(--spacing) * -1)}
 .sm\:col-start-3{grid-column-start:3}
 .sm\:row-start-1{grid-row-start:1}
 .sm\:mt-0{margin-top:0}
+.sm\:mt-1{margin-top:var(--spacing)}
 .sm\:hidden{display:none}
 .sm\:size-4{width:calc(var(--spacing) * 4);
 height:calc(var(--spacing) * 4)}

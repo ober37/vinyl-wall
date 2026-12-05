@@ -355,97 +355,7 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                   </span>
                 </Toggle>
               )}
-              {/* the lists (#215): each shows every record on it, whatever its status. They start a row of their own under
-                  the other chips and wrap onto more rows as they fill it; a long name ends in "…" */}
-              {wallLists.length > 0 && (
-                <ToggleGroup
-                  multiple
-                  aria-label="Lists"
-                  value={listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x)}
-                  onValueChange={(v) => setListPick(v as string[])}
-                  className="w-full flex-wrap gap-1.5 max-sm:gap-1"
-                >
-                  {/* on phones (#224) one icon says "lists" for the row, and the chips are shorter, tighter and smaller, so
-                      about three times as many fit; the tap area reaches above and below the chip */}
-                  <span data-slot="lists-icon" className="text-ink-2 inline-flex px-0.5 sm:hidden">
-                    <ListIcon />
-                  </span>
-                  {wallLists.map((l) => {
-                    const chip = (
-                      <Toggle
-                        key={l.name}
-                        value={l.name}
-                        data-slot="list-chip"
-                        className={
-                          sideChip +
-                          ' relative max-w-full max-sm:h-7 max-sm:gap-1 max-sm:px-2! max-sm:font-sans max-sm:text-xs! max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1' +
-                          (onUnsaveList ? ' rounded-e-none bg-transparent pe-1! ring-0' : '')
-                        }
-                      >
-                        <span className="inline-flex max-sm:hidden">
-                          <ListIcon />
-                        </span>
-                        <b className="text-ink font-medium">{l.n}</b>
-                        <span className="max-w-40 truncate max-sm:max-w-28">
-                          <span className="sr-only"> on </span>
-                          {l.name}
-                        </span>
-                      </Toggle>
-                    )
-                    // editors take a saved list off the wall with its × (#230): the list and its records stay, and search
-                    // can save it again. The chip's outline goes round both, and the × reaches above and below it to tap
-                    return !onUnsaveList ? (
-                      chip
-                    ) : (
-                      <span
-                        key={l.name}
-                        className="bg-wall/70 ring-border has-data-pressed:ring-border-emphasis inline-flex max-w-full min-w-0 items-stretch rounded-sm ring-1"
-                      >
-                        {chip}
-                        <button
-                          type="button"
-                          aria-label={`Take ${l.name} off the wall`}
-                          onClick={() => onUnsaveList(l.name)}
-                          className="text-ink-2 hover:text-ink relative inline-flex w-6 shrink-0 items-center justify-center rounded-e-sm after:absolute after:inset-x-0 after:-inset-y-1"
-                        >
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="size-3">
-                            <path d="M6 6l12 12M18 6L6 18" />
-                          </svg>
-                        </button>
-                      </span>
-                    )
-                  })}
-                </ToggleGroup>
-              )}
             </div>
-            {searching && (
-              <div role="search" id="wall-search" className="mt-3 flex max-w-md items-center gap-2">
-                <Input
-                  type="search"
-                  aria-label="Search the wall"
-                  placeholder="Title, artist, label or year"
-                  autoFocus
-                  autoComplete="off"
-                  enterKeyHint="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
-                  // Escape or the search button close it (and clear it), so not the browser's own × as well
-                  className="flex-1 [&::-webkit-search-cancel-button]:appearance-none"
-                />
-              </div>
-            )}
-            {/* a list the search names can be saved to the wall as a chip (#230), editors only */}
-            {searching && onSaveList && toSave.length > 0 && (
-              <div data-slot="save-lists" className="text-ink-2 mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                <span>Save to the wall:</span>
-                {toSave.map((l) => (
-                  <Button key={l.name} size="sm" variant="ghost" className="-ms-1" aria-label={`Save ${l.name} to the wall`} onClick={() => onSaveList(l.name)}>
-                    + {l.name}
-                  </Button>
-                ))}
-              </div>
-            )}
           </div>
           {onAdd && (
             <Tip label="Add a record" narrow>
@@ -460,6 +370,100 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
             </Tip>
           )}
         </div>
+        {/* the lists (#215): each shows every record on it, whatever its status. They start a row of their own under the
+            other chips and wrap onto more rows as they fill it; a long name ends in "…". They and the search span the
+            header's width, under the + too, so on phones the list chips get the whole row (#230); their margins undo the
+            header's gap, so the rows sit as they did inside the chips' column */}
+        {wallLists.length > 0 && (
+          <div className="on-photo -mt-1.5 max-sm:-mt-2">
+            <ToggleGroup
+              multiple
+              aria-label="Lists"
+              value={listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x)}
+              onValueChange={(v) => setListPick(v as string[])}
+              className="w-full flex-wrap gap-1.5 max-sm:gap-1"
+            >
+              {/* on phones (#224) one icon says "lists" for the row, and the chips are shorter, tighter and smaller, so
+                  about three times as many fit; the tap area reaches above and below the chip */}
+              <span data-slot="lists-icon" className="text-ink-2 inline-flex px-0.5 sm:hidden">
+                <ListIcon />
+              </span>
+              {wallLists.map((l) => {
+                const chip = (
+                  <Toggle
+                    key={l.name}
+                    value={l.name}
+                    data-slot="list-chip"
+                    className={
+                      sideChip +
+                      ' relative max-w-full max-sm:h-7 max-sm:gap-1 max-sm:px-2! max-sm:font-sans max-sm:text-xs! max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1' +
+                      (onUnsaveList ? ' rounded-e-none bg-transparent pe-1! ring-0' : '')
+                    }
+                  >
+                    <span className="inline-flex max-sm:hidden">
+                      <ListIcon />
+                    </span>
+                    <b className="text-ink font-medium">{l.n}</b>
+                    <span className="max-w-40 truncate max-sm:max-w-28">
+                      <span className="sr-only"> on </span>
+                      {l.name}
+                    </span>
+                  </Toggle>
+                )
+                // editors take a saved list off the wall with its × (#230): the list and its records stay, and search
+                // can save it again. The chip's outline goes round both, and the × reaches above and below it to tap
+                return !onUnsaveList ? (
+                  chip
+                ) : (
+                  <span
+                    key={l.name}
+                    className="bg-wall/70 ring-border has-data-pressed:ring-border-emphasis inline-flex max-w-full min-w-0 items-stretch rounded-sm ring-1"
+                  >
+                    {chip}
+                    <button
+                      type="button"
+                      aria-label={`Take ${l.name} off the wall`}
+                      onClick={() => onUnsaveList(l.name)}
+                      className="text-ink-2 hover:text-ink relative inline-flex w-6 shrink-0 items-center justify-center rounded-e-sm after:absolute after:inset-x-0 after:-inset-y-1"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="size-3">
+                        <path d="M6 6l12 12M18 6L6 18" />
+                      </svg>
+                    </button>
+                  </span>
+                )
+              })}
+            </ToggleGroup>
+          </div>
+        )}
+        {searching && (
+          <div role="search" id="wall-search" className="flex max-w-md items-center gap-2 sm:mt-1">
+            <Input
+              type="search"
+              aria-label="Search the wall"
+              placeholder="Title, artist, label or year"
+              autoFocus
+              autoComplete="off"
+              enterKeyHint="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
+              // Escape or the search button close it (and clear it), so not the browser's own × as well
+              className="flex-1 [&::-webkit-search-cancel-button]:appearance-none"
+            />
+          </div>
+        )}
+        {/* a list the search names can be pinned to the wall as a chip (#230), editors only */}
+        {searching && onSaveList && toSave.length > 0 && (
+          <div data-slot="save-lists" className="text-ink-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm max-sm:-mt-1">
+            <span>Pin to the wall:</span>
+            {toSave.map((l) => (
+              <Button key={l.name} size="sm" variant="ghost" className="-ms-1" aria-label={`Pin ${l.name}`} onClick={() => onSaveList(l.name)}>
+                + {l.name}
+              </Button>
+            ))}
+          </div>
+        )}
       </header>
 
       {!records.length ? (

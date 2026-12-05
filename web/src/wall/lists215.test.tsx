@@ -41,7 +41,9 @@ describe('lists', () => {
     setup()
     await screen.findAllByTestId('sleeve')
     const lists = screen.getByRole('group', { name: 'Lists' })
-    expect(lists.parentElement!.lastElementChild).toBe(lists)
+    // its own row under the other chips and the +, the header's full width (#230)
+    expect(lists.closest('header')!.contains(lists)).toBe(true)
+    expect(lists.closest('.flex-1')).toBeNull()
     expect(lists.className).toMatch(/(^| )w-full( |$)/)
     expect(lists.className).toMatch(/(^| )flex-wrap( |$)/)
     expect(lists.className).not.toMatch(/overflow-x|nowrap/)
@@ -62,17 +64,17 @@ describe('lists', () => {
     expect(chip.querySelector('.truncate')!.className).toMatch(/max-sm:max-w-28/)
   })
 
-  it('an unsaved list has no chip; search offers to save it, and saving adds its chip (#230)', async () => {
+  it('an unsaved list has no chip; search offers to pin it, and pinning adds its chip (#230)', async () => {
     const { fake, user } = setup({ saved: [] })
     await screen.findAllByTestId('sleeve')
     expect(screen.queryByRole('group', { name: 'Lists' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Search the wall' }))
     await user.type(screen.getByRole('searchbox', { name: 'Search the wall' }), 'aoty')
-    await user.click(await screen.findByRole('button', { name: 'Save ' + L + ' to the wall' }))
+    await user.click(await screen.findByRole('button', { name: 'Pin ' + L }))
     await waitFor(() => expect(fake.store.settings.site.savedLists).toEqual([L.toLowerCase()]))
     expect(within(screen.getByRole('group', { name: 'Lists' })).getByRole('button', { name: /4 on LW AOTY26/ })).toBeTruthy()
     // saved, so search doesn't offer it again
-    expect(screen.queryByRole('button', { name: 'Save ' + L + ' to the wall' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Pin ' + L })).toBeNull()
   })
 
   it("the chip's × takes a saved list off the wall, and search still finds its records (#230)", async () => {
@@ -87,14 +89,14 @@ describe('lists', () => {
     await waitFor(() => expect(sleeves()).toEqual(['r1', 'r5', 'r6', 'st']))
   })
 
-  it('viewers see saved chips, but no × and no Save (#230)', async () => {
+  it('viewers see pinned chips, but no × and no Pin (#230)', async () => {
     const { user } = setup({ canWrite: false, saved: [L.toLowerCase()] })
     await screen.findAllByTestId('sleeve')
     expect(screen.getByRole('group', { name: 'Lists' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /off the wall/ })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Search the wall' }))
     await user.type(screen.getByRole('searchbox', { name: 'Search the wall' }), 'aoty')
-    expect(screen.queryByRole('button', { name: /to the wall$/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Pin / })).toBeNull()
   })
 
   it('puts a record on a list in edit mode, and takes it off', async () => {
