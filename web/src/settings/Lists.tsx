@@ -68,17 +68,17 @@ export function ListsSection() {
                   {l.name}{' '}
                   <span className="text-foreground-muted text-sm whitespace-nowrap">
                     · {l.n} record{l.n > 1 ? 's' : ''}
-                    {saved.includes(l.name.toLowerCase()) && ' · on the wall'}
+                    {saved.includes(l.name.toLowerCase()) && ' · pinned'}
                   </span>
                 </span>
                 {/* put a list on the wall as a chip, or take it off (#230); search can save one too, and the chip's × removes it */}
                 {saved.includes(l.name.toLowerCase()) ? (
-                  <Button size="sm" variant="ghost" aria-label={`Take ${l.name} off the wall`} onClick={() => saveSettings({ savedLists: unsaveList(saved, l.name) })}>
-                    Take off the wall
+                  <Button size="sm" variant="ghost" aria-label={`Unpin ${l.name}`} onClick={() => saveSettings({ savedLists: unsaveList(saved, l.name) })}>
+                    Unpin
                   </Button>
                 ) : (
-                  <Button size="sm" variant="ghost" aria-label={`Put ${l.name} on the wall`} onClick={() => saveSettings({ savedLists: saveList(saved, l.name) })}>
-                    Put on the wall
+                  <Button size="sm" variant="ghost" aria-label={`Pin ${l.name}`} onClick={() => saveSettings({ savedLists: saveList(saved, l.name) })}>
+                    Pin
                   </Button>
                 )}
                 <Button

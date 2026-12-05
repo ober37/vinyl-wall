@@ -124,15 +124,15 @@ describe('lists', () => {
     expect(fake.store.settings.site.savedLists).toEqual(['loudwire 2026'])
   })
 
-  it('puts a list on the wall from Settings, and takes it off (#230)', async () => {
+  it('pins a list to the wall from Settings, and unpins it (#230)', async () => {
     const { fake, user } = setup({ saved: [] })
     await user.click(await screen.findByRole('button', { name: 'Settings' }))
     const sheet = await screen.findByRole('dialog', { name: 'Settings' })
     await user.click(within(sheet).getByRole('tab', { name: /^Library/ }))
-    await user.click(within(sheet).getByRole('button', { name: 'Put ' + L + ' on the wall' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Pin ' + L }))
     await waitFor(() => expect(fake.store.settings.site.savedLists).toEqual([L.toLowerCase()]))
-    expect(within(sheet).getByText(/on the wall/)).toBeTruthy()
-    await user.click(within(sheet).getByRole('button', { name: 'Take ' + L + ' off the wall' }))
+    expect(within(sheet).getByText(/pinned/)).toBeTruthy()
+    await user.click(within(sheet).getByRole('button', { name: 'Unpin ' + L }))
     await waitFor(() => expect(fake.store.settings.site.savedLists).toEqual([]))
   })
 

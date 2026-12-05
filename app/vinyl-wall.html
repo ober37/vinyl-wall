@@ -6037,7 +6037,7 @@ function ListsSection() {
 									l.n,
 									" record",
 									l.n > 1 ? "s" : "",
-									saved.includes(l.name.toLowerCase()) && " · on the wall"
+									saved.includes(l.name.toLowerCase()) && " · pinned"
 								]
 							})
 						]
@@ -6045,15 +6045,15 @@ function ListsSection() {
 					saved.includes(l.name.toLowerCase()) ? /* @__PURE__ */ jsx(Button, {
 						size: "sm",
 						variant: "ghost",
-						"aria-label": `Take ${l.name} off the wall`,
+						"aria-label": `Unpin ${l.name}`,
 						onClick: () => saveSettings({ savedLists: unsaveList(saved, l.name) }),
-						children: "Take off the wall"
+						children: "Unpin"
 					}) : /* @__PURE__ */ jsx(Button, {
 						size: "sm",
 						variant: "ghost",
-						"aria-label": `Put ${l.name} on the wall`,
+						"aria-label": `Pin ${l.name}`,
 						onClick: () => saveSettings({ savedLists: saveList(saved, l.name) }),
-						children: "Put on the wall"
+						children: "Pin"
 					}),
 					/* @__PURE__ */ jsx(Button, {
 						size: "sm",
