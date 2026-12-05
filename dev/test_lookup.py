@@ -112,12 +112,14 @@ import contextlib, io
 work = tempfile.mkdtemp()
 recs = {"none": {"title": "a", "artist": "x"}, "again": {"title": "b", "artist": "x", "lookTries": 1, "lookV": L.LOOKUP_V},
         "found": {"title": "c", "artist": "x", "lookTries": 2, "lookV": L.LOOKUP_V, "lookedAt": 1},
-        "rate": {"title": "d", "artist": "x", "coverAsset": "a", "runtime": 40}}
+        "rate": {"title": "d", "artist": "x", "coverAsset": "a", "runtime": 40},
+        "asked": {"title": "e", "artist": "x", "needsEnrich": True, "lookTries": 1, "lookV": L.LOOKUP_V, "lookedAt": 1}}
 fill = lambda rid, **kw: {"needA": rid != "rate", "needF": True, "fill": kw, "coverUrl": None, "summarise": False, "retry": rid == "rate"}
 json.dump({"groups": [list(recs)], "later": [], "left": 0, "artists": {},
            "records": {rid: {"data": r, "version": 1} for rid, r in recs.items()}}, open(os.path.join(work, "plan.json"), "w"))
 os.makedirs(os.path.join(work, "g0"))
-json.dump({"found": {"none": fill("none"), "again": fill("again", runtime=40), "found": fill("found", runtime=40), "rate": fill("rate")},
+json.dump({"found": {"none": fill("none"), "again": fill("again", runtime=40), "found": fill("found", runtime=40), "rate": fill("rate"),
+                     "asked": fill("asked")},
            "artists": {}}, open(os.path.join(work, "g0", "found.json"), "w"))
 with contextlib.redirect_stdout(io.StringIO()):
     L.save(work, 0, "found=asset1")
@@ -127,6 +129,12 @@ check("retries: a miss is counted", out["none"]["lookTries"] == 1 and out["none"
 check("retries: a runtime but still no cover is another miss", out["again"]["lookTries"] == 2, out["again"])
 check("retries: a cover and runtime found clears the count", out["found"]["lookTries"] == L.DEL and out["found"]["lookedAt"] == L.DEL, out["found"])
 check("retries: a rate-limited album info lookup is a miss", out["rate"]["lookTries"] == 1, out["rate"])
+# asked again (needsEnrich) and missed: counted from zero, so 1 again, and the ask goes, so the day's wait holds from here
+asked = {k: v for k, v in {**recs["asked"], **out["asked"]}.items() if v != L.DEL}
+check("retries: a miss after asking again counts 1 and clears the ask", out["asked"]["lookTries"] == 1 and out["asked"]["needsEnrich"] == L.DEL, out["asked"])
+check("retries: ...then waits a day, and a second miss waits a week",
+      not L.due(asked, asked["lookedAt"] + DAY - 1) and L.due(asked, asked["lookedAt"] + DAY)
+      and not L.due({**asked, "lookTries": 2}, asked["lookedAt"] + 6 * DAY) and L.due({**asked, "lookTries": 2}, asked["lookedAt"] + 7 * DAY))
 db = tempfile.mkdtemp()
 json.dump({"title": "a", "artist": "x", **miss(3, 0)}, open(os.path.join(db, "stopped.json"), "w"))
 json.dump({"records": {}, "artists": {}}, open(os.path.join(db, "v.json"), "w"))
