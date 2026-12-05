@@ -397,9 +397,10 @@ export function SettingsSheet({ open, at, onClose }: { open: boolean; at?: 'top'
                 )}
                 {canEdit && (
                   <TabsContent value="library" keepMounted className="flex flex-col gap-8">
+                    {/* the lists first (#230): pinning them is what the wall's chips come from */}
+                    <ListsSection />
                     <DiscogsSection focus={at === 'discogs'} />
                     <LibrarySection lib={lib} onImport={() => setView('import')} />
-                    <ListsSection />
                   </TabsContent>
                 )}
                 <TabsContent value="about" keepMounted>

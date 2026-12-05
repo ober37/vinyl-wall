@@ -37,9 +37,11 @@ describe('lists in Export and Import', () => {
     const file = JSON.parse(fake.saved[0].data as string)
     expect(ON.map((id) => file.records[id].lists)).toEqual(Array(4).fill([L]))
 
-    // the list comes off its records (as from another device)
-    for (const id of ON) fake.remote(id, { lists: [] })
-    await waitFor(() => expect(within(sheet).queryByText(L)).toBeNull())
+    // delete the list
+    await user.click(within(sheet).getByRole('button', { name: 'Edit ' + L }))
+    await user.click(within(sheet).getByRole('button', { name: 'Delete ' + L }))
+    await user.click(await screen.findByRole('button', { name: 'Delete list' }))
+    await waitFor(() => expect(ON.map((id) => fake.records[id].lists)).toEqual(Array(4).fill([])))
 
     // Import the saved file
     await user.click(within(sheet).getByRole('button', { name: 'Import from a file' }))

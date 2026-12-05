@@ -1,4 +1,4 @@
-// Lists on the wall (#215): a chip per saved list showing every status, joining one in edit mode, and pin or unpin in Settings.
+// Lists on the wall (#215): a chip per saved list showing every status, joining one in edit mode, and in Settings pin or unpin, and rename or delete behind Edit.
 // Saved lists (#230): a list gets a chip only once saved from search, and its × takes it off again
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -108,6 +108,34 @@ describe('lists', () => {
     await waitFor(() => expect(fake.records.r3.lists).toEqual([L, 'Road trip']))
     await user.click(within(sheet).getByRole('button', { name: 'Take it off ' + L }))
     await waitFor(() => expect(fake.records.r3.lists).toEqual(['Road trip']))
+  })
+
+  it('renames a list in Settings, keeping every record on it', async () => {
+    const { fake, user } = setup()
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Settings' })
+    await user.click(within(sheet).getByRole('tab', { name: /^Library/ }))
+    await user.click(within(sheet).getByRole('button', { name: 'Edit ' + L }))
+    const box = within(sheet).getByRole('textbox', { name: 'Name of ' + L })
+    await user.clear(box)
+    await user.type(box, 'Loudwire 2026{Enter}')
+    await waitFor(() => expect(['r1', 'r5', 'r6', 'st'].map((id) => fake.records[id].lists)).toEqual(Array(4).fill(['Loudwire 2026'])))
+    // still saved, under its new name (#230)
+    expect(fake.store.settings.site.savedLists).toEqual(['loudwire 2026'])
+  })
+
+  it('deletes a list in Settings, keeping its records', async () => {
+    const { fake, user } = setup()
+    await user.click(await screen.findByRole('button', { name: 'Settings' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Settings' })
+    await user.click(within(sheet).getByRole('tab', { name: /^Library/ }))
+    await user.click(within(sheet).getByRole('button', { name: 'Edit ' + L }))
+    await user.click(within(sheet).getByRole('button', { name: 'Delete ' + L }))
+    await user.click(await screen.findByRole('button', { name: 'Delete list' }))
+    await waitFor(() => expect(['r1', 'r5', 'r6', 'st'].map((id) => fake.records[id].lists)).toEqual(Array(4).fill([])))
+    expect(Object.keys(fake.records)).toEqual(expect.arrayContaining(['r1', 'r5', 'r6', 'st']))
+    // and no longer saved, so a new list of that name starts unsaved (#230)
+    expect(fake.store.settings.site.savedLists).toEqual([])
   })
 
   it('pins a list to the wall from Settings, and unpins it (#230)', async () => {
