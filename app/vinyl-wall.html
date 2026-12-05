@@ -10298,7 +10298,13 @@ var EDITION = /\b(remaster(ed)?|edition|deluxe|expanded|anniversary|version|reis
 function tidy(s) {
 	return String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s*[([][^)\]]*[)\]]/g, (m) => EDITION.test(m) ? "" : m).replace(/\s+-\s+[^-]*$/, (m) => EDITION.test(m) ? "" : m).replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/^the /, "");
 }
+var OWN = {
+	ytm: "listenYtm",
+	spotify: "listenSpotify"
+};
 var saved = (r, k, ok) => {
+	const own = r[OWN[k]];
+	if (typeof own === "string" && ok.test(own)) return own;
 	const v = r.listen?.[k];
 	return !r.relook && typeof v === "string" && ok.test(v) ? v : "";
 };

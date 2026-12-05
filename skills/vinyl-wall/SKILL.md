@@ -1,11 +1,11 @@
 ---
 name: vinyl-wall
-description: Add, update or research records on the person's Vinyl Wall (a published artifact) from a chat, often from photos of the record. Use whenever they ask to add, hang, log or change a record, an order or a wanted album on their wall, or to research one of its records and save what you found, or to merge two records of one album, or to note an album they saw in a shop, or to put a published list of albums (from a link) on the wall as a list, or to add albums they've been streaming on Spotify. Also use it to add, find or change the record shops the wall checks first ("find record shops near me").
+description: Add, update or research records on the person's Vinyl Wall (a published artifact) from a chat, often from photos of the record. Use whenever they ask to add, hang, log or change a record, an order or a wanted album on their wall, or to research one of its records and save what you found, or to merge two records of one album, or to note an album they saw in a shop, or to put a published list of albums (from a link) on the wall as a list, or to add albums they've been streaming on Spotify, or to change a record's YouTube Music or Spotify album link. Also use it to add, find or change the record shops the wall checks first ("find record shops near me").
 ---
 
 # Adding records to a Vinyl Wall
 
-Skill version 34.
+Skill version 35.
 
 The wall is a published artifact. Its records are documents in the page's `records` collection, read and written with `ArtifactData` on the wall's URL. If the chat wasn't started from the wall, find it with `Artifact` `action: "list"` (titled "Vinyl Wall" or the person's own title), or ask.
 
