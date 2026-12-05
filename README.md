@@ -12,13 +12,13 @@ Your records hang on a rack with their real album covers. Keep a wishlist of the
 
 Paste this into a new Claude conversation:
 
-> Set up a Vinyl Wall for me by following the instructions at https://raw.githubusercontent.com/ober37/vinyl-wall/v1.1.0/SETUP.md
+> Set up a Vinyl Wall for me by following the instructions at https://raw.githubusercontent.com/ober37/vinyl-wall/v1.2.0/SETUP.md
 
 Claude publishes the wall as your own private page, creates the background task that finds covers and syncs Discogs, and walks you through the rest. It takes a few minutes. Your records, notes and settings belong to your account only; nothing is shared with this project. To find covers, details and shop listings, album titles and artists are sent to the lookup services below and to your shops' websites. If you share your wall, people can see everything on it, prices, orders and notes included, but only you and people you make Editors can change it.
 
 **Editors are fully trusted.** An Editor can change the page and the tools its background task runs, which also use your Discogs connection. Only make someone an Editor if you'd trust them with your Discogs account.
 
-**Updating.** When a new version is out, a dot appears on the wall's Settings button and Settings says an update is available. Settings shows a sentence to send Claude, with a Copy button; paste it into a chat and Claude updates the wall. Your records and settings stay as they are. (Walls set up before in-app updates existed need one manual update: ask Claude *"Update my Vinyl Wall using https://raw.githubusercontent.com/ober37/vinyl-wall/v1.1.0/SETUP.md"*, with the newest version number.)
+**Updating.** When a new version is out, a dot appears on the wall's Settings button and Settings says an update is available. Settings shows a sentence to send Claude, with a Copy button; paste it into a chat and Claude updates the wall. Your records and settings stay as they are. (Walls set up before in-app updates existed need one manual update: ask Claude *"Update my Vinyl Wall using https://raw.githubusercontent.com/ober37/vinyl-wall/v1.2.0/SETUP.md"*, with the newest version number.)
 
 ### What you need
 
@@ -55,7 +55,7 @@ Your Claude needs to be able to do four things. Setup checks what it can first a
 
 [Open an issue](https://github.com/ober37/vinyl-wall/issues/new/choose) to report something that isn't working or suggest an idea. There's also a link in the wall's Settings → About. Issues are public, so never include your Discogs token.
 
-**Removing a wall.** Ask Claude *"Remove my Vinyl Wall using https://raw.githubusercontent.com/ober37/vinyl-wall/v1.1.0/SETUP.md"*. It deletes the background task and, if you want, the page. If you connected Discogs, revoke your token there too.
+**Removing a wall.** Ask Claude *"Remove my Vinyl Wall using https://raw.githubusercontent.com/ober37/vinyl-wall/v1.2.0/SETUP.md"*. It deletes the background task and, if you want, the page. If you connected Discogs, revoke your token there too.
 
 ## Your Discogs token
 
