@@ -1,7 +1,7 @@
-// Lists (#215): names on records, a filter that shows every status, rename and delete, and the library file
+// Lists (#215): names on records, a filter that shows every status, adding and removing, and the library file
 import { describe, expect, it } from 'vitest'
 import { listsToSave, shownList } from './filter'
-import { addListPatch, allLists, listsOf, removeListPatch, renameListPatch, renameSaved, saveList, savedLists, unsaveList } from './lists'
+import { addListPatch, allLists, listsOf, removeListPatch, saveList, savedLists, unsaveList } from './lists'
 import { exportFile, fillPatch, importable } from './library'
 import type { Rec } from './record'
 
@@ -37,15 +37,12 @@ describe('lists', () => {
     expect(ids(shownList(recs, [], 'aoty26 wish').list)).toEqual(['wish'])
     expect(ids(shownList(recs, [], 'aoty26 own2').list)).toEqual([])
   })
-  it('saved lists (#230): tidied keys, save, unsave, and a rename keeps one saved', () => {
+  it('saved lists (#230): tidied keys, save and unsave', () => {
     expect(savedLists({ savedLists: [' LW  AOTY26', 'lw aoty26', 3, '', 'Jazz'] })).toEqual(['lw aoty26', 'jazz'])
     expect(savedLists({})).toEqual([])
     expect(saveList(['jazz'], ' LW AOTY26 ')).toEqual(['jazz', 'lw aoty26'])
     expect(saveList(['jazz'], 'JAZZ')).toEqual(['jazz'])
     expect(unsaveList(['jazz', 'lw aoty26'], 'LW AOTY26')).toEqual(['jazz'])
-    expect(renameSaved(['jazz', 'lw aoty26'], L, 'Loudwire 2026')).toEqual(['jazz', 'loudwire 2026'])
-    expect(renameSaved(['jazz'], L, 'Loudwire 2026')).toEqual(['jazz'])
-    expect(renameSaved(['jazz', 'lw aoty26'], L, 'Jazz')).toEqual(['jazz'])
   })
   it('search offers unsaved lists whose name holds the whole search, at most three (#230)', () => {
     expect(listsToSave(recs, 'aoty', []).map((l) => l.name)).toEqual([L])
@@ -59,19 +56,11 @@ describe('lists', () => {
   it('ignores a picked list no record has', () => {
     expect(ids(shownList(recs, [], '', undefined, ['Gone']).list)).toEqual(['own', 'own2', 'ord', 'wish'])
   })
-  it('adds, removes and renames, writing nothing when nothing changes', () => {
+  it('adds and removes, writing nothing when nothing changes', () => {
     expect(addListPatch(recs[1], ' New  one ')).toEqual({ lists: ['New one'] })
     expect(addListPatch(recs[0], 'lw aoty26')).toBeNull()
     expect(removeListPatch(recs[3], 'lw AOTY26')).toEqual({ lists: ['Jazz'] })
     expect(removeListPatch(recs[1], L)).toBeNull()
-    expect(renameListPatch(recs[3], L, 'Loudwire 2026')).toEqual({ lists: ['Loudwire 2026', 'Jazz'] })
-    // renamed onto a list it's already on: the two become one
-    expect(renameListPatch(recs[3], L, 'jazz')).toEqual({ lists: ['jazz'] })
-  })
-  it('survives a rename: every record on it moves to the new name', () => {
-    const after = recs.map((r) => ({ ...r, ...(renameListPatch(r, L, 'Loudwire 2026') ?? {}) }))
-    expect(allLists(after)).toEqual([{ name: 'Jazz', n: 1 }, { name: 'Loudwire 2026', n: 4 }])
-    expect(ids(shownList(after, [], '', undefined, ['Loudwire 2026']).list)).toEqual(['own', 'ord', 'wish', 'st'])
   })
 })
 

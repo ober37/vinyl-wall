@@ -25,21 +25,13 @@ export function allLists(records: Rec[]): { name: string; n: number }[] {
   return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }))
 }
 
-// what to write to put a record on a list, take it off one, or rename one on it; null when nothing changes. Renaming to a
-// list the record is already on merges the two
+// what to write to put a record on a list, or take it off one; null when nothing changes
 export function addListPatch(r: Rec, name: string) {
   const n = listName(name)
   return n && !onList(r, n) ? { lists: [...listsOf(r), n] } : null
 }
 export function removeListPatch(r: Rec, name: string) {
   return onList(r, name) ? { lists: listsOf(r).filter((x) => x.toLowerCase() !== listKey(name)) } : null
-}
-export function renameListPatch(r: Rec, from: string, to: string) {
-  const n = listName(to)
-  if (!n || !onList(r, from)) return null
-  const L = listsOf(r).map((x) => (x.toLowerCase() === listKey(from) ? n : x))
-  const out = L.filter((x, i) => L.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i)
-  return JSON.stringify(out) === JSON.stringify(listsOf(r)) ? null : { lists: out }
 }
 // an import's lists join the record's own (#215)
 export function mergeLists(wall: Rec, file: unknown): string[] | null {
@@ -55,6 +47,3 @@ export function savedLists(settings: Record<string, unknown>): string[] {
 }
 export const saveList = (saved: string[], name: string) => (saved.includes(listKey(name)) ? saved : [...saved, listKey(name)])
 export const unsaveList = (saved: string[], name: string) => saved.filter((x) => x !== listKey(name))
-// a rename keeps a saved list saved, under its new name; renaming onto another saved list leaves one
-export const renameSaved = (saved: string[], from: string, to: string) =>
-  saved.includes(listKey(from)) ? saveList(unsaveList(saved, from), to) : saved

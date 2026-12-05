@@ -3369,13 +3369,6 @@ function addListPatch(r, name) {
 function removeListPatch(r, name) {
 	return onList(r, name) ? { lists: listsOf(r).filter((x) => x.toLowerCase() !== listKey(name)) } : null;
 }
-function renameListPatch(r, from, to) {
-	const n = listName(to);
-	if (!n || !onList(r, from)) return null;
-	const L = listsOf(r).map((x) => x.toLowerCase() === listKey(from) ? n : x);
-	const out = L.filter((x, i) => L.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i);
-	return JSON.stringify(out) === JSON.stringify(listsOf(r)) ? null : { lists: out };
-}
 function mergeLists(wall, file) {
 	const add = listsOf({
 		id: "",
@@ -3389,7 +3382,6 @@ function savedLists(settings) {
 }
 var saveList = (saved, name) => saved.includes(listKey(name)) ? saved : [...saved, listKey(name)];
 var unsaveList = (saved, name) => saved.filter((x) => x !== listKey(name));
-var renameSaved = (saved, from, to) => saved.includes(listKey(from)) ? saveList(unsaveList(saved, from), to) : saved;
 // src/version.ts
 var APP_VERSION = "1.1.0";
 // src/model/image.ts
@@ -5964,137 +5956,44 @@ function ShopsSection() {
 }
 // src/settings/Lists.tsx
 function ListsSection() {
-	const { records, mutate, settings, saveSettings } = useRuntime();
+	const { records, settings, saveSettings } = useRuntime();
 	const lists = allLists(records);
 	const saved = savedLists(settings);
-	const [editing, setEditing] = useState(null);
-	const [draft, setDraft] = useState("");
-	const [deleting, setDeleting] = useState(null);
-	const [msg, setMsg] = useState("");
-	const [busy, setBusy] = useState(false);
-	const each = async (name, fn, done) => {
-		setBusy(true);
-		let failed = 0;
-		for (const r of records.filter((x) => !x.deleted && onList(x, name))) if (!await mutate(r.id, fn)) failed++;
-		setBusy(false);
-		setMsg(failed ? `${failed} record${failed > 1 ? "s" : ""} didn't save. Try again.` : done);
-	};
-	const rename = (from) => {
-		const to = listName(draft);
-		setEditing(null);
-		if (!to || to === from) return;
-		if (saved.includes(from.toLowerCase())) saveSettings({ savedLists: renameSaved(saved, from, to) });
-		each(from, (latest) => renameListPatch(latest, from, to), `Renamed to ${to}.`);
-	};
-	return /* @__PURE__ */ jsxs(Fieldset, { children: [
-		/* @__PURE__ */ jsx(FieldsetLegend, { children: "Lists" }),
-		!lists.length ? /* @__PURE__ */ jsx("p", {
-			className: "text-foreground-muted text-sm",
-			children: "No lists yet. Put a record on one in its Edit."
-		}) : /* @__PURE__ */ jsx("ul", {
-			className: "flex flex-col gap-2",
-			children: lists.map((l) => editing === l.name ? /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsxs("form", {
-				className: "flex flex-wrap items-center gap-2",
-				onSubmit: (e) => {
-					e.preventDefault();
-					rename(l.name);
-				},
-				children: [
-					/* @__PURE__ */ jsx(Input, {
-						"aria-label": `New name for ${l.name}`,
-						autoFocus: true,
-						maxLength: 40,
-						value: draft,
-						onChange: (e) => setDraft(e.target.value),
-						className: "min-w-40 flex-1"
-					}),
-					/* @__PURE__ */ jsx(Button, {
-						type: "submit",
-						size: "sm",
-						disabled: !listName(draft),
-						children: "Save"
-					}),
-					/* @__PURE__ */ jsx(Button, {
-						type: "button",
-						size: "sm",
-						variant: "ghost",
-						onClick: () => setEditing(null),
-						children: "Cancel"
-					})
-				]
-			}) }, l.name) : /* @__PURE__ */ jsxs("li", {
+	return /* @__PURE__ */ jsxs(Fieldset, { children: [/* @__PURE__ */ jsx(FieldsetLegend, { children: "Lists" }), !lists.length ? /* @__PURE__ */ jsx("p", {
+		className: "text-foreground-muted text-sm",
+		children: "No lists yet. Put a record on one in its Edit."
+	}) : /* @__PURE__ */ jsx("ul", {
+		className: "flex flex-col gap-2",
+		children: lists.map((l) => {
+			const pinned = saved.includes(l.name.toLowerCase());
+			return /* @__PURE__ */ jsxs("li", {
 				className: "flex flex-wrap items-center gap-x-3 gap-y-1",
-				children: [
-					/* @__PURE__ */ jsxs("span", {
-						className: "text-foreground-intense min-w-0 flex-1 break-words",
-						children: [
-							l.name,
-							" ",
-							/* @__PURE__ */ jsxs("span", {
-								className: "text-foreground-muted text-sm whitespace-nowrap",
-								children: [
-									"· ",
-									l.n,
-									" record",
-									l.n > 1 ? "s" : "",
-									saved.includes(l.name.toLowerCase()) && " · pinned"
-								]
-							})
-						]
-					}),
-					saved.includes(l.name.toLowerCase()) ? /* @__PURE__ */ jsx(Button, {
-						size: "sm",
-						variant: "ghost",
-						"aria-label": `Unpin ${l.name}`,
-						onClick: () => saveSettings({ savedLists: unsaveList(saved, l.name) }),
-						children: "Unpin"
-					}) : /* @__PURE__ */ jsx(Button, {
-						size: "sm",
-						variant: "ghost",
-						"aria-label": `Pin ${l.name}`,
-						onClick: () => saveSettings({ savedLists: saveList(saved, l.name) }),
-						children: "Pin"
-					}),
-					/* @__PURE__ */ jsx(Button, {
-						size: "sm",
-						variant: "ghost",
-						disabled: busy,
-						"aria-label": `Rename ${l.name}`,
-						onClick: () => {
-							setDraft(l.name);
-							setEditing(l.name);
-							setMsg("");
-						},
-						children: "Rename"
-					}),
-					/* @__PURE__ */ jsx(Button, {
-						size: "sm",
-						variant: "ghost",
-						disabled: busy,
-						"aria-label": `Delete ${l.name}`,
-						onClick: () => setDeleting(l.name),
-						children: "Delete…"
-					})
-				]
-			}, l.name))
-		}),
-		/* @__PURE__ */ jsx("p", {
-			role: "status",
-			className: msg ? "text-foreground-muted text-sm" : "sr-only",
-			children: msg
-		}),
-		/* @__PURE__ */ jsx(Confirm, {
-			open: deleting !== null,
-			title: `Delete the list ${deleting}? Its records stay on the wall.`,
-			yes: "Delete list",
-			onYes: () => {
-				const name = deleting;
-				if (saved.includes(name.toLowerCase())) saveSettings({ savedLists: unsaveList(saved, name) });
-				each(name, (latest) => removeListPatch(latest, name), `Deleted ${name}. Its records are still on the wall.`);
-			},
-			onClose: () => setDeleting(null)
+				children: [/* @__PURE__ */ jsxs("span", {
+					className: "text-foreground-intense min-w-0 flex-1 break-words",
+					children: [
+						l.name,
+						" ",
+						/* @__PURE__ */ jsxs("span", {
+							className: "text-foreground-muted text-sm whitespace-nowrap",
+							children: [
+								"· ",
+								l.n,
+								" record",
+								l.n > 1 ? "s" : "",
+								pinned && " · pinned"
+							]
+						})
+					]
+				}), /* @__PURE__ */ jsx(Button, {
+					size: "sm",
+					variant: "ghost",
+					"aria-label": `${pinned ? "Unpin" : "Pin"} ${l.name}`,
+					onClick: () => saveSettings({ savedLists: pinned ? unsaveList(saved, l.name) : saveList(saved, l.name) }),
+					children: pinned ? "Unpin" : "Pin"
+				})]
+			}, l.name);
 		})
-	] });
+	})] });
 }
 // src/settings/SettingsSheet.tsx
 var day = (d) => {
