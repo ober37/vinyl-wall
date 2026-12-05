@@ -161,6 +161,10 @@ export function patchFor(r: Rec, baseline: Form, form: Form): Record<string, unk
     Object.assign(patch, RELOOK_ABOUT, { artistRef: '', about: null }, r.aboutBlocked ? { aboutBlocked: false } : {})
   // and a lookup that gave up on the old one starts over (#69)
   if (('title' in patch || 'artist' in patch) && r.lookTries) patch.lookTries = 0
+  // and the old album's Listen on links go, so the new one's are looked up, whatever was typed by hand (#213); an album set
+  // by hand from chat (listenYtm, listenSpotify) stays
+  if (('title' in patch || 'artist' in patch) && (r.listenAt || r.listen || r.listenTries))
+    Object.assign(patch, { listenAt: '', listen: null }, r.listenTries ? { listenTries: 0 } : {})
   // and what the lookup filled in for the old album (year, label, runtime, cover) is looked up again, replaced only by what
   // it finds for the new one (#94)
   const auto = (patch.autoFilled ?? r.autoFilled) as string[] | undefined

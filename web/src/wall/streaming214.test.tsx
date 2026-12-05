@@ -33,6 +33,24 @@ describe('streaming', () => {
     expect(s.querySelector('.disc')).toBeNull()
   })
 
+  it("counts a streaming album's tracks 1 to N, with no sides or discs, whatever release they came from", async () => {
+    const seed = sample()
+    const tracks = ['1', '2', '3', '1', '2'].map((pos, i) => ({ pos, title: 'Song ' + (i + 1), dur: '3:00' }))
+    seed.records.st = { title: 'Blonde', artist: 'Frank Ocean', status: 'stream', notes: [], added: 9, about: { tracks, tracksSource: 'musicbrainz' } }
+    render(
+      <RuntimeProvider claude={fakeClaude(seed).claude}>
+        <App />
+      </RuntimeProvider>,
+    )
+    const user = userEvent.setup()
+    await screen.findAllByTestId('sleeve')
+    await user.click(screen.getByRole('button', { name: /^streaming$/ }))
+    await user.click(screen.getByRole('button', { name: /^Open Blonde/ }))
+    const sheet = await screen.findByRole('dialog')
+    expect([1, 2, 3, 4, 5].map((n) => within(sheet).getByText('Song ' + n).previousElementSibling?.textContent)).toEqual(['1', '2', '3', '4', '5'])
+    expect(within(sheet).queryByText(/^Side /)).toBeNull()
+  })
+
   it('is found by a search with no chip picked', async () => {
     const { user } = setup()
     await screen.findAllByTestId('sleeve')

@@ -86,6 +86,22 @@ describe('Share your wall', () => {
     expect(within(sheet).getByText('1 of 5 records, as filtered.')).toBeTruthy()
   })
 
+  it('counts streaming records in the total when a search shows them', async () => {
+    const seed = sample()
+    seed.records.st = { title: 'Blonde', artist: 'Frank Ocean', status: 'stream', notes: [], added: 9 }
+    render(
+      <RuntimeProvider claude={fakeClaude(seed).claude}>
+        <App />
+      </RuntimeProvider>,
+    )
+    const user = userEvent.setup()
+    await screen.findAllByTestId('sleeve')
+    await user.click(screen.getByRole('button', { name: 'Search the wall' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Search the wall' }), 'ocean')
+    const sheet = await openShare(user)
+    expect(within(sheet).getByText('1 of 6 records, as searched.')).toBeTruthy()
+  })
+
   it('offers the phone’s share sheet where the browser allows it', async () => {
     const share = vi.fn(async () => {})
     vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { canShare: () => true, share }))

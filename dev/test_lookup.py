@@ -311,11 +311,20 @@ L.fetch = real_fetch
 called = []
 L.deezer = lambda r: called.append(r["title"])
 MBL["g-aja"] = {"ytm": "OLAK5uy_aja1234567890"}
-L.mb_group = lambda r: {"id": "g-aja"} if r["title"] == "Aja" else None
+def mbg(r):
+    if r["title"] == "Down":  # MusicBrainz failing for this one, as fetch counts a failure
+        L.FAILS.n = getattr(L.FAILS, "n", 0) + 1
+        return None
+    return {"id": "g-aja"} if r["title"] == "Aja" else None
+L.mb_group = mbg
 work = tempfile.mkdtemp()
 full = {**aja, "coverAsset": "c", "runtime": 40, "aboutAt": "2026-10-01", "aboutV": 3, "lookTries": 3, "lookV": L.LOOKUP_V}
 old = {**aja, "title": "Rumors", "needsEnrich": True, "relook": True, "listen": {"ytm": "OLAK5uy_old"}, "listenAt": "2026-11-01"}
-p = {"groups": [["only", "old"]], "listenOnly": ["only"], "records": {"only": {"data": full, "version": 2}, "old": {"data": old, "version": 2}},
+down = {**full, "title": "Down"}
+waiting = {**full, "title": "Later", "listenTries": 1, "listenTriedAt": __import__("time").time() * 1000}
+p = {"groups": [["only", "old", "down", "waiting"]], "listenOnly": ["only", "down", "waiting"],
+     "records": {"only": {"data": full, "version": 2}, "old": {"data": old, "version": 2}, "down": {"data": down, "version": 2},
+                 "waiting": {"data": waiting, "version": 2}},
      "artists": {}, "left": 0}
 json.dump(p, open(os.path.join(work, "plan.json"), "w"))
 with contextlib.redirect_stdout(io.StringIO()):
@@ -325,6 +334,12 @@ d = {rid: json.load(open(os.path.join(work, "g0", "facts", f"records_{rid}.json"
 check("listen: a record that only wants its links gets them and nothing else", d["only"]["listen"] == {"ytm": "OLAK5uy_aja1234567890"}
       and d["only"]["listenAt"] and set(d["only"]) == {"listen", "listenAt"} and "Aja" not in called, (d["only"], called))
 check("listen: a retitled record that finds none loses the old album's", d["old"]["listen"] == L.DEL and d["old"]["listenAt"], d["old"])
+fg = json.load(open(os.path.join(work, "g0", "found.json")))["found"]
+dd = json.load(open(os.path.join(work, "g0", "facts", "records_down.json")))
+check("listen: a MusicBrainz failure is a miss to try again, not an album with no links",
+      fg["down"]["listenRetry"] and dd.get("listenTries") == 1 and "listenAt" not in dd, (fg.get("down"), dd))
+check("listen: a record still waiting after a failed lookup isn't looked up again in the same group", not (fg.get("waiting") or {}).get("needL"),
+      fg.get("waiting"))
 
 # a links lookup Wikimedia failed on waits a day, then a week; the third miss stops with no links (#226)
 lmiss = lambda n, ago: {"title": "a", "artist": "x", "listenTries": n, "listenTriedAt": now - ago}
@@ -333,19 +348,22 @@ check("listen retries: a miss waits a day", not L.needs_l(lmiss(1, DAY - 1), now
 check("listen retries: a second miss waits a week", not L.needs_l(lmiss(2, 6 * DAY), now) and L.needs_l(lmiss(2, 7 * DAY), now))
 work = tempfile.mkdtemp()
 recs = {"first": {"title": "a", "artist": "x"}, "third": {"title": "b", "artist": "x", "listenTries": 2, "listenTriedAt": 1},
-        "back": {"title": "c", "artist": "x", "listenTries": 1, "listenTriedAt": 1}}
+        "back": {"title": "c", "artist": "x", "listenTries": 1, "listenTriedAt": 1},
+        "moved": {"title": "d", "artist": "x", "relook": True, "listen": {"ytm": "OLAK5uy_old"}, "listenAt": "2026-11-01"}}
 lf = lambda retry, listen=None: {"needA": False, "needF": False, "fill": {}, "coverUrl": None, "summarise": False, "retry": False,
                                  "needL": True, "listen": listen, "listenRetry": retry}
 json.dump({"groups": [list(recs)], "later": [], "left": 0, "artists": {},
            "records": {rid: {"data": r, "version": 1} for rid, r in recs.items()}}, open(os.path.join(work, "plan.json"), "w"))
 os.makedirs(os.path.join(work, "g0"))
-json.dump({"found": {"first": lf(True), "third": lf(True), "back": lf(False, {"spotify": SP})}, "artists": {}},
+json.dump({"found": {"first": lf(True), "third": lf(True), "back": lf(False, {"spotify": SP}), "moved": lf(True)}, "artists": {}},
           open(os.path.join(work, "g0", "found.json"), "w"))
 with contextlib.redirect_stdout(io.StringIO()):
     L.save(work, 0)
 d = {rid: json.load(open(os.path.join(work, "g0", "facts", f"records_{rid}.json"))) for rid in recs}
 check("listen retries: a miss is counted, not marked done", d["first"]["listenTries"] == 1 and d["first"]["listenTriedAt"] > 0
       and "listenAt" not in d["first"], d["first"])
+check("listen retries: a retitled record's miss drops the old album's links and stays due for the new one's",
+      d["moved"]["listen"] == L.DEL and d["moved"]["listenAt"] == L.DEL and d["moved"]["listenTries"] == 1, d["moved"])
 check("listen retries: the third miss stops it", d["third"]["listenAt"] and "listen" not in d["third"], d["third"])
 check("listen retries: found clears the count", d["back"]["listen"] == {"spotify": SP} and d["back"]["listenTries"] == L.DEL
       and d["back"]["listenTriedAt"] == L.DEL, d["back"])

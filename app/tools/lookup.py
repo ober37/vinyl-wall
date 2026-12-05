@@ -81,6 +81,7 @@ GATES = {"musicbrainz.org": Gate(1.1), "api.discogs.com": Gate(1.1 if TOKEN else
          "en.wikipedia.org": Gate(0.5), "www.wikidata.org": Gate(0.5)}
 WIKIMEDIA = ("en.wikipedia.org", "www.wikidata.org")
 stats = {"calls": 0, "errors": 0, "wikimedia": 0}
+FAILS = threading.local()  # this thread's failed fetches, so a caller can tell a failure from nothing found
 MAX_BODY = 5_000_000  # a response bigger than this is dropped (#188)
 DISCOGS_IMAGES = ("i.discogs.com", "img.discogs.com")  # the only hosts a record's coverHint is taken from
 
@@ -160,6 +161,7 @@ def fetch(url, params=None, raw=False):
                 continue
             err = e
         stats["errors"] += 1
+        FAILS.n = getattr(FAILS, "n", 0) + 1
         if host in WIKIMEDIA:
             stats["wikimedia"] += 1
         print(f"lookup failed: {host} {err}", file=sys.stderr)
@@ -784,8 +786,8 @@ def fetch_group(work, g, p, done):
     only = set(p.get("listenOnly") or [])  # wants its Listen on links and nothing else (not due for the rest)
     A = {rid for rid, r in recs.items() if needs_a(r) and rid not in only}
     F = {rid for rid, r in recs.items() if needs_f(r) and rid not in only}
-    Lk = {rid for rid, r in recs.items() if needs_l(r)}
     now_ms = int(time.time() * 1000)
+    Lk = {rid for rid, r in recs.items() if needs_l(r, now_ms)}  # a failed lookup's wait holds here too
 
     # sources that don't depend on Wikipedia run alongside it
     def per_record(rid):
@@ -892,13 +894,21 @@ def fetch_group(work, g, p, done):
         if hit:
             via[rid] = (*hit, label(artist_q[rid]) or bare_title(at), at)
     # MusicBrainz, for the albums Wikidata has no YouTube Music or Spotify album for (a thin record only through Wikidata)
+    # a MusicBrainz failure (not an album it has no links for) is looked up again after a wait, as Wikimedia's are
+    mb_failed = set()
+
     def mb_links(rid):
+        FAILS.n = 0
         try:
             gid = mbr.get(rid, {}).get("gid") or (mb_group(recs[rid]) or {}).get("id")
-            return rid, mb_listen(gid) if gid else None
+            out = mb_listen(gid) if gid else None
         except Exception:
             stats["errors"] += 1
-            return rid, None
+            FAILS.n += 1
+            out = None
+        if FAILS.n:
+            mb_failed.add(rid)
+        return rid, out
     ask = [rid for rid in Lk if not thin(recs[rid])
            and not (wd_ytm(ENT.get(album_q.get(rid)) or {}) and wd_spotify(ENT.get(album_q.get(rid)) or {}))]
     with ThreadPoolExecutor(2) as ex:
@@ -994,8 +1004,8 @@ def fetch_group(work, g, p, done):
     for rid, f in found.items():
         f["summarise"] = bool(f.get("albumIntro") or (artists.get(f.get("artistKey")) or {}).get("intro"))
         f["retry"] = (failed or rid in wiki_failed) and f["needF"] and not f.get("albumIntro")
-        # links not found because Wikimedia failed: looked up again next run
-        f["listenRetry"] = f.get("needL", False) and not f.get("listen") and (failed or rid in wiki_failed)
+        # links not found because Wikimedia or MusicBrainz failed: looked up again next run
+        f["listenRetry"] = f.get("needL", False) and not f.get("listen") and (failed or rid in wiki_failed or rid in mb_failed)
     tmp = os.path.join(gdir, "found.json.tmp")
     json.dump({"found": found, "artists": artists, "secs": round(time.time() - t0, 1)}, open(tmp, "w"))
     os.replace(tmp, os.path.join(gdir, "found.json"))  # appears whole, so a waiting step never reads half a file
@@ -1231,8 +1241,10 @@ def save(work, g, *pairs):
             if not f["summarise"] and not f["retry"]:  # nothing to write: done now; a rate-limited miss waits for the next run
                 d["aboutAt"], d["aboutV"] = today, 3
         if f.get("needL") and f.get("listenRetry") and (r.get("listenTries") or 0) < len(WAITS) - 1:
-            # Wikimedia failed: looked up again after a wait, a day then a week (#226)
+            # Wikimedia or MusicBrainz failed: looked up again after a wait, a day then a week (#226)
             d["listenTries"], d["listenTriedAt"] = (r.get("listenTries") or 0) + 1, int(time.time() * 1000)
+            if r.get("relook"):  # a retitled record: the old album's links go now, and it stays due for the new one's
+                d.update({k: DEL for k in ("listen", "listenAt") if k in r})
         elif f.get("needL"):  # the old album's links go when a retitled one finds none
             if f.get("listen"):
                 d["listen"] = f["listen"]

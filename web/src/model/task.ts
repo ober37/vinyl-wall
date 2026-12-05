@@ -55,12 +55,13 @@ export function pendingParts(records: Rec[], s: Settings, fresh: boolean, now = 
   const w: string[] = []
   if (dz.hasToken && (!dz.status || dz.status === 'pending')) w.push('verify the Discogs connection (Part B)')
   if (dz.importRequested) w.push('import from Discogs (Part D): settings/site discogs.importRequested is true')
-  const look = live.filter(
+  const looking = live.filter(
     (r) => r.needsEnrich || (!fresh && (!(r.coverAsset || r.coverBlocked) || !r.runtime) && lookDue(r, now)) || aboutPending(r, now),
-  ).length
+  )
+  const look = looking.length
   if (look) w.push(`look up covers, details and album info (Part L) for ${look} record${look > 1 ? 's' : ''}`)
-  // records that only want their links: the same Part L run gives them theirs (#226)
-  const listen = live.filter((r) => listenPending(r, now)).length
+  // records that only want their links: the same Part L run gives them theirs (#226); one counted above gets them in that run
+  const listen = live.filter((r) => listenPending(r, now) && !looking.includes(r)).length
   if (listen) w.push(`find Listen on links (Part L) for ${listen} record${listen > 1 ? 's' : ''}`)
   // a streaming record never syncs (#214), unless it's removed: then what the wall put on Discogs comes off as for any record
   const sync = records.filter((r) => !r.example && (r.deleted || (kindOf(r) !== 'stream' && (r.needsSync || !r.discogsSync)))).length

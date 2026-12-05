@@ -52,7 +52,7 @@ The page can't reach outside websites. Anything that needs the network (covers, 
 5. If the release changes what the wall stores, add a sample wall in its shape to `web/src/walls/` (`dev/wall_sample.mjs` makes one from `dev/mock.js`): `walls.test.tsx` checks every release's data still loads in the page.
 
 6. **Pre-release review,** on the release branch, over everything since the last release (`v<last>..release/<version>`). Fix real findings on the branch; file anything else for the next milestone.
-   1. **Code review:** `/code-review` at high effort, and `/security-review`.
+   1. **Code review:** `/code-review` at high effort over that range (`/code-review high v<last>..release/<version>`). `/security-review` only reviews a branch against main, which for a release branch is just its version bump, so the code review and the Trust step below cover security.
    2. **Trust:** anything new that reads outside data or writes to the wall treats what it reads as data (skill text included); new stored fields are checked where the page shows them; no secrets, and nothing personal (wall links, usernames, real collections) in the repo, issues or sample walls.
    3. **Data:** each new SETUP upgrade is safe to re-run; the previous release's page still reads what this one writes, so a rollback works; this release's sample wall is in `web/src/walls/`; new fields are in the database row of How it fits together.
    4. **Docs:** README's feature list covers the release; CHANGELOG reads right to an owner, who sees it when updating; the skill's version is bumped if it changed.

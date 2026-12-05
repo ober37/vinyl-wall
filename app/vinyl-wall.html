@@ -812,7 +812,7 @@ function copyLabelShown(r, c, i) {
 	return i > 0 || !!(c.name || c.pressing || c.catalog || c.budget || c.buyLinks.length || c.releaseDate) || !!c.discogsId && !AUTO_MATCH.includes(String(r.discogsMatch)) || typed && !!c.label && c.label !== origLabel(r);
 }
 var barsOf = (c) => c.barcodes ? { barcodes: c.barcodes } : {};
-var pickable = (r) => kindOf$1(r) === "wish" ? wantCopies(r).filter(copyHas) : [];
+var pickable = (r) => kindOf$1(r) === "wish" || kindOf$1(r) === "stream" ? wantCopies(r).filter(copyHas) : [];
 function pickPatch(r, ci) {
 	const C = pickable(r);
 	if (C.length < 2) return {};
@@ -1280,9 +1280,10 @@ function pendingParts(records, s, fresh, now = Date.now()) {
 	const w = [];
 	if (dz.hasToken && (!dz.status || dz.status === "pending")) w.push("verify the Discogs connection (Part B)");
 	if (dz.importRequested) w.push("import from Discogs (Part D): settings/site discogs.importRequested is true");
-	const look = live.filter((r) => r.needsEnrich || !fresh && (!(r.coverAsset || r.coverBlocked) || !r.runtime) && lookDue(r, now) || aboutPending(r, now)).length;
+	const looking = live.filter((r) => r.needsEnrich || !fresh && (!(r.coverAsset || r.coverBlocked) || !r.runtime) && lookDue(r, now) || aboutPending(r, now));
+	const look = looking.length;
 	if (look) w.push(`look up covers, details and album info (Part L) for ${look} record${look > 1 ? "s" : ""}`);
-	const listen = live.filter((r) => listenPending(r, now)).length;
+	const listen = live.filter((r) => listenPending(r, now) && !looking.includes(r)).length;
 	if (listen) w.push(`find Listen on links (Part L) for ${listen} record${listen > 1 ? "s" : ""}`);
 	const sync = records.filter((r) => !r.example && (r.deleted || kindOf$1(r) !== "stream" && (r.needsSync || !r.discogsSync))).length;
 	if (now - (s.update?.checkedMs || 0) > 864e5) w.push("check for a newer release (Part E)");
@@ -1461,6 +1462,10 @@ function patchFor(r, baseline, form) {
 		about: null
 	}, r.aboutBlocked ? { aboutBlocked: false } : {});
 	if (("title" in patch || "artist" in patch) && r.lookTries) patch.lookTries = 0;
+	if (("title" in patch || "artist" in patch) && (r.listenAt || r.listen || r.listenTries)) Object.assign(patch, {
+		listenAt: "",
+		listen: null
+	}, r.listenTries ? { listenTries: 0 } : {});
 	const auto = patch.autoFilled ?? r.autoFilled;
 	if (("title" in patch || "artist" in patch) && auto?.some((k) => LOOKED_UP.includes(k))) Object.assign(patch, {
 		needsEnrich: true,
@@ -4287,7 +4292,7 @@ function movePatch(r, to, det, ci) {
 	if (to === from) return null;
 	const t = today();
 	const notes = notesOf(r);
-	const had = from === "wish" && (to === "own" || to === "ordered");
+	const had = (from === "wish" || from === "stream") && (to === "own" || to === "ordered");
 	const patch = {
 		status: to,
 		...had ? pickPatch(r, ci ?? 0) : {}
@@ -4975,7 +4980,7 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 								className: "bg-wall/70 rounded-full before:rounded-full before:bg-transparent",
 								onClick: () => onShare({
 									list,
-									total: records.length - (on.includes("str") || listsOn.length ? 0 : n.str || 0),
+									total: records.length - (on.includes("str") || listsOn.length || searching && q.trim() ? 0 : n.str || 0),
 									filtered: on.length > 0 || listsOn.length > 0 || syncOnly || seenOnly,
 									searched: searching && !!q.trim()
 								}),
@@ -8083,7 +8088,8 @@ function Tracks({ r }) {
 	const [all, setAll] = useState(false);
 	if (!T.length) return null;
 	const shown = all || T.length <= 12 ? T : T.slice(0, 8);
-	const sided = T.every((t) => sideOf(t.pos));
+	const stream = kindOf$1(r) === "stream";
+	const sided = !stream && T.every((t) => sideOf(t.pos));
 	const sideTime = (s) => {
 		const n = T.filter((t) => sideOf(t.pos) === s).reduce((n, t) => n + trackSecs(t.dur), 0);
 		return n ? ` · ${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}` : "";
@@ -8107,7 +8113,7 @@ function Tracks({ r }) {
 				children: [
 					/* @__PURE__ */ jsx("span", {
 						className: "text-foreground-muted font-mono text-xs leading-5",
-						children: t.pos
+						children: stream ? i + 1 : t.pos
 					}),
 					/* @__PURE__ */ jsx("span", {
 						className: "text-foreground",
@@ -10541,7 +10547,7 @@ function RecordSheet({ id, onClose, onBack, onDiscogs }) {
 	const moveTo = (to, ci) => {
 		if (!r) return;
 		flush();
-		if ((to === "own" || to === "ordered") && ci === void 0 && kindOf$1(r) === "wish" && pickable(r).length > 1) return setPick(to);
+		if ((to === "own" || to === "ordered") && ci === void 0 && (kindOf$1(r) === "wish" || kindOf$1(r) === "stream") && pickable(r).length > 1) return setPick(to);
 		setPick(null);
 		let m = "";
 		mutate(r.id, (latest) => {
