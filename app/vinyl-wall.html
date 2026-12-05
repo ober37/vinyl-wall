@@ -5049,31 +5049,38 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 								}), " syncing"] })
 							]
 						}),
-						wallLists.length > 0 && /* @__PURE__ */ jsx(ToggleGroup, {
+						wallLists.length > 0 && /* @__PURE__ */ jsxs(ToggleGroup, {
 							multiple: true,
 							"aria-label": "Lists",
 							value: listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x),
 							onValueChange: (v) => setListPick(v),
-							className: "w-full flex-wrap gap-1.5",
-							children: wallLists.map((l) => /* @__PURE__ */ jsxs(Toggle, {
+							className: "w-full flex-wrap gap-1.5 max-sm:gap-1",
+							children: [/* @__PURE__ */ jsx("span", {
+								"data-slot": "lists-icon",
+								className: "text-ink-2 inline-flex px-0.5 sm:hidden",
+								children: /* @__PURE__ */ jsx(ListIcon, {})
+							}), wallLists.map((l) => /* @__PURE__ */ jsxs(Toggle, {
 								value: l.name,
 								"data-slot": "list-chip",
-								className: sideChip + " max-w-full",
+								className: sideChip + " relative max-w-full max-sm:h-7 max-sm:gap-1 max-sm:px-2! max-sm:font-sans max-sm:text-xs! max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1",
 								children: [
-									/* @__PURE__ */ jsx(ListIcon, {}),
+									/* @__PURE__ */ jsx("span", {
+										className: "inline-flex max-sm:hidden",
+										children: /* @__PURE__ */ jsx(ListIcon, {})
+									}),
 									/* @__PURE__ */ jsx("b", {
 										className: "text-ink font-medium",
 										children: l.n
 									}),
 									/* @__PURE__ */ jsxs("span", {
-										className: "max-w-40 truncate",
+										className: "max-w-40 truncate max-sm:max-w-28",
 										children: [/* @__PURE__ */ jsx("span", {
 											className: "sr-only",
 											children: " on "
 										}), l.name]
 									})
 								]
-							}, l.name))
+							}, l.name))]
 						})
 					]
 				}), searching && /* @__PURE__ */ jsx("div", {
@@ -14049,18 +14056,30 @@ position:absolute;
 overflow:hidden}
 .max-sm\:mb-3{margin-bottom:calc(var(--spacing) * 3)}
 .max-sm\:mb-4{margin-bottom:calc(var(--spacing) * 4)}
+.max-sm\:hidden{display:none}
+.max-sm\:h-7{height:calc(var(--spacing) * 7)}
 .max-sm\:w-\[calc\(100vw-2rem\)\]{width:calc(100vw - 2rem)}
+.max-sm\:max-w-28{max-width:calc(var(--spacing) * 28)}
 .max-sm\:flex-col-reverse{flex-direction:column-reverse}
 .max-sm\:items-stretch{align-items:stretch}
+.max-sm\:gap-1{gap:var(--spacing)}
 .max-sm\:gap-3{gap:calc(var(--spacing) * 3)}
 .max-sm\:gap-4{gap:calc(var(--spacing) * 4)}
 .max-sm\:self-end{align-self:flex-end}
+.max-sm\:px-2\!{padding-inline:calc(var(--spacing) * 2)!important}
 .max-sm\:pt-0{padding-top:0}
 .max-sm\:pb-28{padding-bottom:calc(var(--spacing) * 28)}
+.max-sm\:font-sans{font-family:var(--font-sans)}
+.max-sm\:text-xs\!{font-size:.75rem!important;
+line-height:var(--tw-leading,1rem)!important}
 .max-sm\:after\:absolute:after{content:var(--tw-content);
 position:absolute}
 .max-sm\:after\:-inset-1:after{content:var(--tw-content);
 inset:calc(var(--spacing) * -1)}
+.max-sm\:after\:inset-x-0:after{content:var(--tw-content);
+inset-inline:0}
+.max-sm\:after\:-inset-y-1:after{content:var(--tw-content);
+inset-block:calc(var(--spacing) * -1)}
 }
 @media (width>=40rem){.sm\:col-span-2{grid-column:span 2/span 2}
 .sm\:col-start-1{grid-column-start:1}

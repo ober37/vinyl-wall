@@ -45,6 +45,21 @@ describe('lists', () => {
     expect(lists.className).not.toMatch(/overflow-x|nowrap/)
   })
 
+  it('on phones the list chips are compact, with one icon for the row instead of one per chip (#224)', async () => {
+    setup()
+    await screen.findAllByTestId('sleeve')
+    const lists = screen.getByRole('group', { name: 'Lists' })
+    const icon = lists.querySelector('[data-slot="lists-icon"]')!
+    expect(icon.className).toMatch(/(^| )sm:hidden( |$)/)
+    expect(icon.getAttribute('aria-hidden') ?? icon.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
+    const chip = within(lists).getByRole('button', { name: /4 on LW AOTY26/ })
+    expect(chip.className).toMatch(/max-sm:h-7/)
+    expect(chip.className).toMatch(/max-sm:text-xs!/)
+    expect(chip.className).toMatch(/max-sm:after:-inset-y-1/)
+    expect(chip.querySelector('svg')!.parentElement!.className).toMatch(/(^| )max-sm:hidden( |$)/)
+    expect(chip.querySelector('.truncate')!.className).toMatch(/max-sm:max-w-28/)
+  })
+
   it('puts a record on a list in edit mode, and takes it off', async () => {
     const { fake, user } = setup()
     await user.click(await screen.findByRole('button', { name: /^Open Blue Train/ }))

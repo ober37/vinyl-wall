@@ -358,13 +358,28 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                   aria-label="Lists"
                   value={listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x)}
                   onValueChange={(v) => setListPick(v as string[])}
-                  className="w-full flex-wrap gap-1.5"
+                  className="w-full flex-wrap gap-1.5 max-sm:gap-1"
                 >
+                  {/* on phones (#224) one icon says "lists" for the row, and the chips are shorter, tighter and smaller, so
+                      about three times as many fit; the tap area reaches above and below the chip */}
+                  <span data-slot="lists-icon" className="text-ink-2 inline-flex px-0.5 sm:hidden">
+                    <ListIcon />
+                  </span>
                   {wallLists.map((l) => (
-                    <Toggle key={l.name} value={l.name} data-slot="list-chip" className={sideChip + ' max-w-full'}>
-                      <ListIcon />
+                    <Toggle
+                      key={l.name}
+                      value={l.name}
+                      data-slot="list-chip"
+                      className={
+                        sideChip +
+                        ' relative max-w-full max-sm:h-7 max-sm:gap-1 max-sm:px-2! max-sm:font-sans max-sm:text-xs! max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1'
+                      }
+                    >
+                      <span className="inline-flex max-sm:hidden">
+                        <ListIcon />
+                      </span>
                       <b className="text-ink font-medium">{l.n}</b>
-                      <span className="max-w-40 truncate">
+                      <span className="max-w-40 truncate max-sm:max-w-28">
                         <span className="sr-only"> on </span>
                         {l.name}
                       </span>
