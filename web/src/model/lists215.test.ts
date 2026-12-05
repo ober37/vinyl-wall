@@ -29,6 +29,14 @@ describe('lists', () => {
     expect(ids(shownList(recs, ['own'], '', undefined, [L]).list)).toEqual(['own'])
     expect(ids(shownList(recs, [], '', undefined, [L, 'Jazz']).list)).toEqual(['own', 'ord', 'wish', 'st'])
   })
+  it('search finds records by a list name or part of one, every status, streaming too (#222)', () => {
+    expect(ids(shownList(recs, [], 'aoty26').list)).toEqual(['own', 'ord', 'wish', 'st'])
+    expect(ids(shownList(recs, [], 'LW AOTŸ').list)).toEqual(['own', 'ord', 'wish', 'st'])
+    expect(ids(shownList(recs, [], 'jazz').list)).toEqual(['ord'])
+    // every word still has to be on the record somewhere: a list word and a title
+    expect(ids(shownList(recs, [], 'aoty26 wish').list)).toEqual(['wish'])
+    expect(ids(shownList(recs, [], 'aoty26 own2').list)).toEqual([])
+  })
   it('ignores a picked list no record has', () => {
     expect(ids(shownList(recs, [], '', undefined, ['Gone']).list)).toEqual(['own', 'own2', 'ord', 'wish'])
   })
