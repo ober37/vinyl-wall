@@ -70,6 +70,11 @@ describe('what the background task is started with', () => {
     const old: Rec = { ...done, title: 'Ten', artist: 'Pearl Jam' }
     expect(pendingParts([old, { ...old, id: 'b' }], s, true, now)).toEqual(['find Listen on links (Part L) for 2 records'])
     expect(pendingWork([old], s)).toContain('find Listen on links (Part L) for 1 record.')
+    // a record already counted for its lookup gets its links in that run: not counted twice
+    expect(pendingParts([{ ...old, needsEnrich: true }, { ...old, id: 'b' }], s, true, now)).toEqual([
+      'look up covers, details and album info (Part L) for 1 record',
+      'find Listen on links (Part L) for 1 record',
+    ])
     expect(listenPending({ ...old, listenAt: '2026-12-01' }, now)).toBe(false)
     expect(listenPending({ ...old, listenAt: '2026-12-01', relook: true }, now)).toBe(true)
     // lookup.py skips records with no title or artist, and deleted or example ones

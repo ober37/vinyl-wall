@@ -48,6 +48,13 @@ describe('patchFor', () => {
     expect(patchFor(r, f, { ...f, why: 'hi' })).toEqual({ why: 'hi' })
   })
 
+  it("a new title or artist drops the old album's Listen on links, even with nothing auto-filled, and keeps one set by hand", () => {
+    const r = { ...owned, about: undefined, autoFilled: [], listenAt: '2026-12-01', listen: { ytm: 'OLAK5uy_old1234567' }, listenTries: 1, listenYtm: 'OLAK5uy_mine12345' }
+    const f = toForm(r)
+    expect(patchFor(r, f, { ...f, artist: 'Someone Else' })).toEqual({ artist: 'Someone Else', listenAt: '', listen: null, listenTries: 0 })
+    expect(patchFor(r, f, { ...f, why: 'hi' })).toEqual({ why: 'hi' })
+  })
+
   it("a new title or artist looks up again what the lookup filled in for the old album (#94)", () => {
     const r = { ...owned, about: undefined, autoFilled: ['year', 'runtime', 'coverAsset'] }
     const f = toForm(r)

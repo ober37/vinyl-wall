@@ -172,7 +172,8 @@ export function copiesPatch(r: Rec, L: Copy[]): Record<string, unknown> {
 }
 
 // the copies a move from the hunt asks to choose between (an empty copy, or one with only a release, isn't offered)
-export const pickable = (r: Rec) => (kindOf(r) === 'wish' ? wantCopies(r).filter(copyHas) : [])
+// a hunt's copies, and a streaming record's (a hunt set aside keeps them, #214), to pick the one got or ordered
+export const pickable = (r: Rec) => (kindOf(r) === 'wish' || kindOf(r) === 'stream' ? wantCopies(r).filter(copyHas) : [])
 
 // the picked copy becomes the edition or your copy; the hunt's other offered copies stay on as copies still wanted
 export function pickPatch(r: Rec, ci: number): Record<string, unknown> {

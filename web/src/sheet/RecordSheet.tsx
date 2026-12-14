@@ -144,7 +144,7 @@ export function RecordSheet({ id, onClose, onBack, onDiscogs }: { id: string | n
   const moveTo = (to: Kind, ci?: number) => {
     if (!r) return
     flush()
-    if ((to === 'own' || to === 'ordered') && ci === undefined && kindOf(r) === 'wish' && pickable(r).length > 1) return setPick(to)
+    if ((to === 'own' || to === 'ordered') && ci === undefined && (kindOf(r) === 'wish' || kindOf(r) === 'stream') && pickable(r).length > 1) return setPick(to)
     setPick(null)
     let m = ''
     mutate(r.id, (latest) => {

@@ -61,6 +61,22 @@ describe('the moves', () => {
     expect(g.patch).toMatchObject({ status: 'own', acquired: t })
     expect(lastNote(g.patch)).toEqual({ d: t, t: 'Found it. Moved to the wall.' })
   })
+  it('got or ordered straight from streaming has its copies as a hunt does: picked, pre-ordered, the rest still wanted', () => {
+    const later = '2099-03-01'
+    const st = R('st', {
+      status: 'stream',
+      pressing: 'A',
+      budget: '30',
+      releaseDate: later,
+      moreCopies: [{ name: 'B', pressing: 'B', label: '', catalog: '', budget: '45', discogsId: '', buyLinks: ['https://shop.example/b'], releaseDate: later }],
+    })
+    const ord = movePatch(st, 'ordered', { paid: '45', shop: 'Shop' }, 1)!.patch
+    expect(ord).toMatchObject({ status: 'ordered', pressing: 'B', budget: '45', orderStatus: 'preorder', eta: later, releaseDate: '' })
+    expect((ord.moreCopies as { pressing: string }[]).map((c) => c.pressing)).toEqual(['A'])
+    const got = movePatch(st, 'own', { paid: '30', shop: 'Shop' }, 0)!.patch
+    expect(got).toMatchObject({ status: 'own', pressing: 'A', releaseDate: '' })
+    expect((got.moreCopies as { pressing: string }[]).map((c) => c.pressing)).toEqual(['B'])
+  })
   it('the hunt to streaming writes a dated note and keeps its copies', () => {
     const m = movePatch(R('p', { status: 'wish', buyLinks: ['https://x.test/a'], moreCopies: [{ pressing: 'US' }] }), 'stream')!
     expect(m.patch.status).toBe('stream')

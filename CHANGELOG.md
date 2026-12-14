@@ -2,6 +2,21 @@
 
 What changed in each release. Earlier versions are summarized in [docs/ROADMAP.md](docs/ROADMAP.md).
 
+## 1.2.0
+
+**New**
+- **Lists.** Name a list ("LW AOTY26") and put any record on it, whatever its status, from the record's Edit. Pin a list to the wall and its chip shows every record on it. Pin one from search (type part of its name), or in Settings → Library → Lists, where Edit renames or deletes it; the chip's × unpins it. Lists you already had are pinned when you update (#215, #222, #230).
+- **A list from a link.** Give the chat a link to a published list of albums and a name: it tags the records you have and adds the rest as Streaming, after showing you what it'll do (#216).
+- **Streaming.** Albums you only stream hang as a cover with no record, hidden until you pick the streaming chip (#214). From a chat, add what you've been streaming on Spotify: you pick from albums not on the wall yet (#217).
+- **Listen on.** A record opens its album on YouTube Music, and on Spotify when you have its connector. Ask the chat to set a record's album link when the one found isn't the one you want; the lookup never replaces it (#213, #220).
+- **How many records the wall shows,** after the chips, as you filter and search. The chips themselves no longer carry counts (#233).
+
+**Changed**
+- On phones the list chips are smaller and take their own full-width row (#224).
+
+**Fixed**
+- Walls updated from an earlier version now find their Listen on links, and Spotify albums come from MusicBrainz when Wikidata has none (#226, #227).
+
 ## 1.1.0
 
 **New**

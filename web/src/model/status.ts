@@ -15,8 +15,9 @@ export function movePatch(r: Rec, to: Kind, det?: Paid, ci?: number): { patch: R
   if (to === from) return null
   const t = today()
   const notes = notesOf(r)
-  // a copy is had only on an order or the wall: a hunt set aside to streaming keeps its copies as they are (#214)
-  const had = from === 'wish' && (to === 'own' || to === 'ordered')
+  // a copy is had only on an order or the wall: a hunt set aside to streaming keeps its copies as they are (#214), and
+  // has them as a hunt does when it's got or ordered straight from streaming
+  const had = (from === 'wish' || from === 'stream') && (to === 'own' || to === 'ordered')
   const patch: Record<string, unknown> = { status: to, ...(had ? pickPatch(r, ci ?? 0) : {}) }
   const said = det ? [det.paid ? '$' + det.paid : '', det.shop ? 'from ' + det.shop : ''].filter(Boolean).join(' ') : ''
   let msg = 'Moved back to the hunt.'

@@ -281,7 +281,7 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                     aria-label="Share your wall"
                     className={ROUND}
                     // out of the wall's records: streaming counts only once its chip is picked (#214)
-                    onClick={() => onShare({ list, total: records.length - (on.includes('str') || listsOn.length ? 0 : n.str || 0), filtered: on.length > 0 || listsOn.length > 0 || syncOnly || seenOnly, searched: searching && !!q.trim() })}
+                    onClick={() => onShare({ list, total: records.length - (on.includes('str') || listsOn.length || (searching && q.trim()) ? 0 : n.str || 0), filtered: on.length > 0 || listsOn.length > 0 || syncOnly || seenOnly, searched: searching && !!q.trim() })}
                   >
                     <ShareIcon />
                   </Button>

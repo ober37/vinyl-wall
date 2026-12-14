@@ -1,11 +1,11 @@
-// A tracklist, by side when its positions have them, and the Tracklist row a copy's fold shows when its own release's
+// A tracklist, by side when its positions have them (a streaming record's counted 1 to N: no sides or discs, #214), and the Tracklist row a copy's fold shows when its own release's
 // tracks aren't the album's (#138)
 import { Fragment, useState } from 'react'
 import { Button } from '@appica/ui-react/button'
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@appica/ui-react/collapsible'
 import { ownTracks } from '../model/copies'
 import { sideOf, trackSecs } from '../model/plays'
-import { okUrl, recordTracks, type Rec } from '../model/record'
+import { kindOf, okUrl, recordTracks, type Rec } from '../model/record'
 import { Chevron, Source } from './Links'
 
 type Row = [string, React.ReactNode]
@@ -15,8 +15,10 @@ export function Tracks({ r }: { r: Rec }) {
   const [all, setAll] = useState(false)
   if (!T.length) return null
   const shown = all || T.length <= 12 ? T : T.slice(0, 8)
-  // by side when every position reads A1, B2…, each side with its running time
-  const sided = T.every((t) => sideOf(t.pos))
+  // by side when every position reads A1, B2…, each side with its running time; a streaming album has no sides or discs, so
+  // its tracks are counted straight through, whatever the release they were looked up from numbered
+  const stream = kindOf(r) === 'stream'
+  const sided = !stream && T.every((t) => sideOf(t.pos))
   const sideTime = (s: string) => {
     const n = T.filter((t) => sideOf(t.pos) === s).reduce((n, t) => n + trackSecs(t.dur), 0)
     return n ? ` · ${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : ''
@@ -37,7 +39,7 @@ export function Tracks({ r }: { r: Rec }) {
               </li>
             )}
             <li className="grid grid-cols-[2.5rem_1fr_auto] gap-2">
-              <span className="text-foreground-muted font-mono text-xs leading-5">{t.pos}</span>
+              <span className="text-foreground-muted font-mono text-xs leading-5">{stream ? i + 1 : t.pos}</span>
               <span className="text-foreground">{t.title}</span>
               <span className="text-foreground-muted font-mono text-xs leading-5">{t.dur}</span>
             </li>
