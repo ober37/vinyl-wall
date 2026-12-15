@@ -53,9 +53,16 @@ afterEach(() => localStorage.clear())
 
 describe('shops: the data', () => {
   it('starts with the defaults, and keeps an edited list exactly, even an empty one', () => {
-    expect(shopsOf({}).map((s) => s.name)).toEqual(['Revolver', 'Amazon', 'Rare Vinyl', 'Discogs Marketplace', 'eBay'])
+    expect(shopsOf({}).map((s) => s.name)).toEqual(['Revolver', 'Amazon', 'Rare Vinyl', 'Discogs Marketplace', 'eBay', 'RSD MRKT'])
     expect(shopsOf({ shops: [] })).toEqual([])
     expect(shopsOf({ shops: [RECKLESS] })).toEqual([RECKLESS])
+  })
+
+  it('has RSD MRKT as a default marketplace, by search and by barcode (#238)', () => {
+    const rsd = DEFAULT_SHOPS.find((s) => s.id === 'rsdmrkt')
+    expect(rsd).toMatchObject({ name: 'RSD MRKT', kind: 'market', url: 'https://rsdmrkt.com/' })
+    expect(shopLink(rsd!, { artist: 'Radiohead', title: 'In Rainbows' })).toBe('https://rsdmrkt.com/search?q=Radiohead%20In%20Rainbows')
+    expect(shopsOf({ shops: DEFAULT_SHOPS })).toEqual(DEFAULT_SHOPS)
   })
 
   it('drops what would not link or belongs to another kind', () => {
@@ -82,7 +89,7 @@ describe('shops: the data', () => {
 
   it('orders local shops with a web store, local without, online, then marketplaces', () => {
     expect(shopOrder([...DEFAULT_SHOPS, RECKLESS, DUSTY]).map((s) => s.name)).toEqual([
-      'Dusty Groove', 'Reckless Records', 'Amazon', 'Rare Vinyl', 'Revolver', 'Discogs Marketplace', 'eBay',
+      'Dusty Groove', 'Reckless Records', 'Amazon', 'Rare Vinyl', 'Revolver', 'Discogs Marketplace', 'eBay', 'RSD MRKT',
     ])
     expect(shopWhere(RECKLESS)).toBe('Chicago')
     expect(shopWhere(DEFAULT_SHOPS[1])).toBe('amazon.com')
@@ -133,7 +140,7 @@ describe('shops: importing into a wall with records', () => {
     expect(p.shops).toEqual({ added: 1, filled: 0 })
     expect(planSummary(p)).toBe('Adds 1 shop.')
     expect(doneMessage(p, [])).toBe('Added 1 shop.')
-    expect(shopsFrom({}, p.site)!.list.map((s) => s.name)).toEqual(['Revolver', 'Amazon', 'Rare Vinyl', 'Discogs Marketplace', 'eBay', 'Harbor Records'])
+    expect(shopsFrom({}, p.site)!.list.map((s) => s.name)).toEqual(['Revolver', 'Amazon', 'Rare Vinyl', 'Discogs Marketplace', 'eBay', 'RSD MRKT', 'Harbor Records'])
     const q = planImport(file([harbor], { r2: { title: 'Vs.', artist: 'Pearl Jam' } }), { ...wall, settings: { shops: [{ ...harbor, phone: '' }] } }) as Plan
     expect(planSummary(q)).toBe('Adds 1 record. Fills in missing details on 1 shop you already have.')
     expect(doneMessage(q, [])).toBe('Added 1 record. Filled in missing details on 1 shop.')
@@ -201,16 +208,16 @@ describe('Settings → Shops', () => {
     await user.type(within(sheet).getByRole('textbox', { name: 'Name' }), 'Reckless Records')
     await user.type(within(sheet).getByRole('textbox', { name: 'Website' }), 'reckless.com')
     await user.click(within(sheet).getByRole('button', { name: 'Add shop' }))
-    await waitFor(() => expect((site().shops as Shop[]).length).toBe(6))
+    await waitFor(() => expect((site().shops as Shop[]).length).toBe(7))
     // a website makes it online, unless a kind is picked
-    expect((site().shops as Shop[])[5]).toMatchObject({ name: 'Reckless Records', kind: 'online', url: 'https://reckless.com/' })
+    expect((site().shops as Shop[])[6]).toMatchObject({ name: 'Reckless Records', kind: 'online', url: 'https://reckless.com/' })
     await user.click(within(sheet).getByRole('button', { name: '+ Add a shop' }))
     await user.type(within(sheet).getByRole('textbox', { name: 'Name' }), 'Dusty Groove')
     await user.click(within(sheet).getByRole('button', { name: 'Local' }))
     await user.type(within(sheet).getByRole('textbox', { name: 'Website' }), 'dustygroove.com')
     await user.click(within(sheet).getByRole('button', { name: 'Add shop' }))
-    await waitFor(() => expect((site().shops as Shop[]).length).toBe(7))
-    expect((site().shops as Shop[])[6]).toMatchObject({ name: 'Dusty Groove', kind: 'local' })
+    await waitFor(() => expect((site().shops as Shop[]).length).toBe(8))
+    expect((site().shops as Shop[])[7]).toMatchObject({ name: 'Dusty Groove', kind: 'local' })
     expect(within(sheet).getByRole('group', { name: 'Local shops' })).toBeTruthy()
   })
 

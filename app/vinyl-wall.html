@@ -1056,6 +1056,14 @@ var DEFAULT_SHOPS = [
 		kind: "market",
 		url: "https://www.ebay.com/",
 		search: "https://www.ebay.com/sch/i.html?_nkw={q}%20vinyl%20LP&_sacat=176985"
+	},
+	{
+		id: "rsdmrkt",
+		name: "RSD MRKT",
+		kind: "market",
+		url: "https://rsdmrkt.com/",
+		search: "https://rsdmrkt.com/search?q={q}",
+		upc: "https://rsdmrkt.com/upc/{upc}"
 	}
 ];
 var https = (v) => /^https:\/\/[^\s]+$/i.test(String(v || "").trim()) ? String(v).trim() : "";

@@ -32,6 +32,7 @@ export const DEFAULT_SHOPS: Shop[] = [
   { id: 'rarevinyl', name: 'Rare Vinyl', kind: 'online', url: 'https://us.rarevinyl.com/', search: 'https://us.rarevinyl.com/search?q={q}', shopify: true },
   { id: 'discogs', name: 'Discogs Marketplace', kind: 'market', url: 'https://www.discogs.com/sell', search: 'https://www.discogs.com/sell/list?q={q}&format=Vinyl' },
   { id: 'ebay', name: 'eBay', kind: 'market', url: 'https://www.ebay.com/', search: 'https://www.ebay.com/sch/i.html?_nkw={q}%20vinyl%20LP&_sacat=176985' },
+  { id: 'rsdmrkt', name: 'RSD MRKT', kind: 'market', url: 'https://rsdmrkt.com/', search: 'https://rsdmrkt.com/search?q={q}', upc: 'https://rsdmrkt.com/upc/{upc}' },
 ]
 
 const https = (v: unknown) => (/^https:\/\/[^\s]+$/i.test(String(v || '').trim()) ? String(v).trim() : '')
