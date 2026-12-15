@@ -1,11 +1,11 @@
 ---
 name: vinyl-wall
-description: Add, update or research records on the person's Vinyl Wall (a published artifact) from a chat, often from photos of the record. Use whenever they ask to add, hang, log or change a record, an order or a wanted album on their wall, or to research one of its records and save what you found, or to merge two records of one album, or to note an album they saw in a shop, or to put a published list of albums (from a link) on the wall as a list, or to add albums they've been streaming on Spotify, or to change a record's YouTube Music or Spotify album link. Also use it to add, find or change the record shops the wall checks first ("find record shops near me").
+description: Add, update or research records on the person's Vinyl Wall (a published artifact) from a chat, often from photos of the record. Use whenever they ask to add, hang, log or change a record, an order or a wanted album on their wall, or to research one of its records and save what you found, or to merge two records of one album, or to note an album they saw in a shop, or to put a published list of albums (from a link) on the wall as a list, or to add albums they've been streaming on Spotify, or to change a record's YouTube Music or Spotify album link. Also use it to add, find or change the record shops the wall checks first ("find record shops near me", "Record Store Day stores near me").
 ---
 
 # Adding records to a Vinyl Wall
 
-Skill version 37.
+Skill version 38.
 
 The wall is a published artifact. Its records are documents in the page's `records` collection, read and written with `ArtifactData` on the wall's URL. If the chat wasn't started from the wall, find it with `Artifact` `action: "list"` (titled "Vinyl Wall" or the person's own title), or ask.
 
@@ -210,6 +210,7 @@ To change the list, `get` `settings/site`, then `update` it with the whole `shop
 - **Adding a shop:** look it up: the website, the search link, and for a local shop the address, phone, email and about. If a shop with that name is already on the list, fill in that one instead (next point). Tell them in a line what you added and what you couldn't find.
 - **Filling in a shop:** when they ask you to fill in or update a shop already on the list (often one they added on the wall with just a name or a website), look up what's missing and fill only the empty fields. Never change what they typed, and keep its `id`. Tell them in a line what you filled in and what you couldn't find.
 - **Finding shops near them:** when they ask for record shops near a place (a ZIP code, town or neighborhood), search the web. List up to 8 shops, nearest first. For each, give its town, one line about it, and whether its stock can be searched online (a web store you can search for an album). Ask which ones to add, and add only the ones they pick, as local shops. That includes shops without online stock, which you save with no `url` or `search`; the wall shows those with call, email and map links.
+- **Record Store Day stores near them:** when they ask for RSD or Record Store Day stores near a place, find them as in Finding shops near them, from this year's published lists of participating stores (local press and radio publish them each spring). Never read recordstoreday.com (it blocks automated visits) or RSD MRKT (its terms forbid them). If they paste stores from RSD's store finder, use those. Add the ones they pick as local shops with "Record Store Day store (<year>)." at the start of `about`, and find what each one's web store supports, so research searches it directly. Say the list is from <year>'s event: stores join and leave each year.
 - **Re-checking a shop's search:** when they say a shop's search on the wall doesn't work or finds the wrong thing, find it again as above and replace its `search` (keep `shopify` only if it's still a Shopify store).
 - **Removing a shop:** take it out of the list.
 
