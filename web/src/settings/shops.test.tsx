@@ -235,12 +235,13 @@ describe('Settings → Shops', () => {
   })
 
   it('leaves finding a search link to the chat skill and the background task', () => {
-    const skill = readFileSync(`${import.meta.dirname}/../../../skills/vinyl-wall/SKILL.md`, 'utf8')
-    expect(skill).toMatch(/A shop with a website but no `search`: find its search .*and save it to the shop/)
-    expect(skill).toMatch(/When you save a `search`, write the shop without `searchTried`/)
-    expect(skill).toMatch(/\*\*Re-checking a shop's search:\*\*/)
+    const research = readFileSync(`${import.meta.dirname}/../../../skills/vinyl-wall/research.md`, 'utf8')
+    expect(research).toMatch(/A shop with a website but no `search`: find its search .*and save it to the shop/)
+    const shops = readFileSync(`${import.meta.dirname}/../../../skills/vinyl-wall/shops.md`, 'utf8')
+    expect(shops).toMatch(/When you save a `search`, write the shop without `searchTried`/)
+    expect(shops).toMatch(/\*\*Re-checking a shop's search:\*\*/)
     // the skill writes these defaults the first time it changes the list, so they must be the page's (#174)
-    const listed = skill.split('## Their shops')[1].match(/```json\n([\s\S]*?)\n```/)![1]
+    const listed = shops.split('## Their shops')[1].match(/```json\n([\s\S]*?)\n```/)![1]
     expect(JSON.parse(listed)).toEqual(DEFAULT_SHOPS)
     const task = readFileSync(`${import.meta.dirname}/../../../tasks/background-task.md`, 'utf8')
     expect(task).toMatch(/path "tools\/shop_search\.py\.txt"/)
