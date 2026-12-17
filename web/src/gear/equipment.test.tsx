@@ -1,4 +1,4 @@
-// Phase 7: Equipment behaviours production has that no other test asserts (docs/parity-map.md, smoke scenarios 5, 31, 32)
+// The Equipment sheet: setups, gear cards, the header pill, the Listening summary, the gear log, and failed writes
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
