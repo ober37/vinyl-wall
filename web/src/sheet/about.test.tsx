@@ -1,4 +1,4 @@
-// Phase 7: the pieces the parity audit found missing or different from 0.9.4 (docs/parity-map.md)
+// About the artist and the About tab, then the page's smaller labels and messages, and what viewers and editors each see
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -128,7 +128,7 @@ describe('the About tab', () => {
   })
 })
 
-describe('back to 0.9.4', () => {
+describe('labels and messages', () => {
   it('shows each play’s length as ● ◐ ◔', async () => {
     const { user } = setup()
     await open(user, 'Kind of Blue')
@@ -199,7 +199,7 @@ describe('back to 0.9.4', () => {
   })
 })
 
-describe('the design checklist pass', () => {
+describe('what viewers and editors each see', () => {
   it('shows a viewer no busy dots or lookup line, which only an editor can act on', async () => {
     const { user } = setup((s) => Object.assign(s.records.r3, { needsEnrich: true }), { canWrite: false })
     const sleeve = await screen.findByRole('button', { name: /Open Blue Train/ })

@@ -22,7 +22,7 @@ async function openWith(about: Record<string, unknown> | undefined, extra: Recor
   return user
 }
 
-describe('album summary (parity with 0.9.4)', () => {
+describe('album summary', () => {
   it('shows the lede, and More opens the rest', async () => {
     const user = await openWith({ summary: `${LEDE}\n\n${REST}`, wiki: 'https://en.wikipedia.org/wiki/Kind_of_Blue' })
     expect(screen.getByText(LEDE)).toBeTruthy()

@@ -1,4 +1,4 @@
-// Phase 7: the smoke test's scenarios and the parity map's untested rows, as a person sees them (docs/parity-map.md)
+// The record sheet as a person uses it: plays and their history, notes, moving and removing a record, edit, copies and research
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'

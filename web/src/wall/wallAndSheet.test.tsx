@@ -1,4 +1,4 @@
-// Phase 7, step 2: production behaviours the React page has but no test asserted (docs/parity-map.md)
+// The wall, search, the welcome card, and the record sheet's frame, tabs and About tab
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -104,7 +104,7 @@ describe('search', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Search the wall' }))
   })
 
-  // production's × "Clear search" is the search button itself here (approved departures)
+  // the search button doubles as Clear search; there is no separate ×
   it('the search button closes search and shows the whole wall, with no Clear beside it', async () => {
     const { user } = setup()
     await user.click(await screen.findByRole('button', { name: 'Search the wall' }))
@@ -141,7 +141,7 @@ describe('the record sheet', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  // production focuses Close; here the sheet itself takes focus (an approved departure)
+  // the sheet itself takes focus, not its Close button
   it('takes focus when it opens', async () => {
     const { user } = setup()
     await open(user, 'Kind of Blue')
