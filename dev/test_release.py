@@ -67,6 +67,24 @@ refs = [(p, name, f) for p, t in texts.items() for name, f in re.findall(r"(?:se
 bad = [r for r in refs if r[2] not in texts or not re.search(r"^## " + re.escape(r[1]) + r"$|\*\*" + re.escape(r[1]) + r":\*\*", texts[r[2]], re.M)]
 check("skill: every reference to another part names a section or label it has", refs and not bad, bad or "none found")
 
+# --- rehearsing a PR (#241): the scenarios are complete and name real parts, and SETUP keeps the two rules rehearse.md uses
+scen = read("dev/rehearsal-scenarios.md")
+start = re.search(r"```json\n(.*?)```", section(scen, "Starting records"), re.S)
+try:
+    start = json.loads(start.group(1)) if start else {}
+except ValueError:
+    start = {}
+check("rehearsal: the starting records parse, each with a title, artist and status",
+      start and all({"title", "artist", "status"} <= set(r) for r in start.values()))
+cases = re.findall(r"^## ([a-z])\. .*?$(.*?)(?=^## |\Z)", scen, re.M | re.S)
+check("rehearsal: every scenario has a Request, Reads and Wall",
+      cases and all(all("**" + k + ":**" in body for k in ("Request", "Reads", "Wall")) for _, body in cases),
+      [c for c, body in cases if not all("**" + k + ":**" in body for k in ("Request", "Reads", "Wall"))] or "none found")
+named = {f for _, body in cases for f in re.findall(r"`([\w-]+\.md)`", re.search(r"\*\*Reads:\*\*(.*)", body).group(1))}
+check("rehearsal: every part a scenario reads exists", named and named <= set(parts), sorted(named - set(parts)) or "none named")
+check("setup: an install can be a separate wall beside an existing one", "unless they ask for a new, separate wall" in section(setup, "1."))
+check("setup: a test can give another base in place of BASE", "use it in place of `BASE`" in setup.split("## 0.")[0])
+
 # --- the task reads only paths SETUP publishes
 paths = re.findall(r'path "([^"]+)"', task)
 check("task: every path it reads is one SETUP publishes", paths and set(paths) <= set(files), sorted(set(paths) - set(files)) or "none found")

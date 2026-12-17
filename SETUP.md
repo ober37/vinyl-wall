@@ -8,6 +8,8 @@ Release: **v1.2.0**. All file links below point at this tag. Replace `v1.2.0` on
 BASE = https://raw.githubusercontent.com/ober37/vinyl-wall/v1.2.0
 ```
 
+If the person gives another base for a test (a branch or commit of this repo, as `dev/rehearse.md` does), use it in place of `BASE` throughout.
+
 ---
 
 ## 0. Ground rules
@@ -29,7 +31,7 @@ You need all of these. Load deferred tools with ToolSearch if needed.
 
 If any is missing, stop and tell the person plainly which capability their Claude setup is missing (for example, "this session can't create scheduled tasks"), and that the wall needs it. Don't build a partial install.
 
-If the person already has a Vinyl Wall (check `Artifact` `action: "list"` for an artifact titled "Vinyl Wall" or with their custom title, or ask), go to **Updating** at the end instead.
+If the person already has a Vinyl Wall (check `Artifact` `action: "list"` for an artifact titled "Vinyl Wall" or with their custom title, or ask), go to **Updating** at the end instead, unless they ask for a new, separate wall (a test wall, for example): then install it as a new artifact with its own background task, and never open or change their other walls or tasks.
 
 ## 2. Download the files
 

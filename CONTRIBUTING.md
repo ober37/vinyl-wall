@@ -42,6 +42,7 @@ The page can't reach outside websites. Anything that needs the network (covers, 
 2. Go through [docs/design-checklist.md](docs/design-checklist.md) for every screen you touched: view and edit, each record status, empty and full, phone (390px) and desktop, light and dark.
 3. For Python scripts, run them against a folder of sample record JSON files with the network calls stubbed. Never test against a real Discogs account without its owner.
 4. Changes to the background task can only be tested on a real wall. Use a separate test wall (set one up with SETUP.md), never the owner's own; to fill it from a snapshot, write each document with `ArtifactData` (`batch`, `set`, collection and doc id as in the file). Don't connect the owner's real Discogs account to a test wall. Describe in the PR what to check.
+5. **Rehearse a PR** that changes Claude's side (the chat skill, SETUP, the background task): push it, then the owner pastes `Rehearse PR #<N> using https://raw.githubusercontent.com/ober37/vinyl-wall/<branch>/dev/rehearse.md` into a claude.ai chat. It updates the owner's standing "PR test wall" from the PR, resets its records, offers the PR's skill for one Save click if it changed, runs [dev/rehearsal-scenarios.md](dev/rehearsal-scenarios.md) each in its own subagent, and posts the results and a review on the PR. Rebuild `app/vinyl-wall.html` first if the page changed. Add a scenario when a PR changes what the skill does.
 
 ## Releasing
 
