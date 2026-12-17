@@ -36,7 +36,8 @@ export function countByKey(list: Rec[]) {
 
 // the counts, the badges actually filtering (chosen ones some record has), and the records shown in wall order.
 // Nothing chosen, or only badges no record has, shows them all but streaming, which shows only when its badge is chosen
-// or a search looks for it, as search finds any record no badge hides (#214). `only` (the syncing chip) narrows within the badges.
+// or a search looks for it, as search finds any record no badge hides (#214). `only` (the syncing or seen chip) narrows within
+// the badges, and like a list shows streaming records too (#246: the syncing chip counts them)
 // `lists` (#215): picked lists narrow to records on any of them, every status in its own look, streaming too
 export function shownList(records: Rec[], filter: FKey[], query: string, only?: (r: Rec) => boolean, lists: string[] = []) {
   const all = wallOrder(records)
@@ -50,7 +51,7 @@ export function shownList(records: Rec[], filter: FKey[], query: string, only?: 
     on,
     lists: L,
     list: all.filter(
-      (r) => (on.length ? on.includes(fkey(r)) : L.length > 0 || w.length > 0 || fkey(r) !== 'str') && listed(r) && (!only || only(r)) && (!w.length || matches(r, w)),
+      (r) => (on.length ? on.includes(fkey(r)) : L.length > 0 || w.length > 0 || !!only || fkey(r) !== 'str') && listed(r) && (!only || only(r)) && (!w.length || matches(r, w)),
     ),
   }
 }

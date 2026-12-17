@@ -4303,7 +4303,7 @@ function shownList(records, filter, query, only, lists = []) {
 		n,
 		on,
 		lists: L,
-		list: all.filter((r) => (on.length ? on.includes(fkey(r)) : L.length > 0 || w.length > 0 || fkey(r) !== "str") && listed(r) && (!only || only(r)) && (!w.length || matches(r, w)))
+		list: all.filter((r) => (on.length ? on.includes(fkey(r)) : L.length > 0 || w.length > 0 || !!only || fkey(r) !== "str") && listed(r) && (!only || only(r)) && (!w.length || matches(r, w)))
 	};
 }
 function listsToSave(records, query, saved) {
@@ -5016,7 +5016,7 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 								className: "bg-wall/70 rounded-full before:rounded-full before:bg-transparent",
 								onClick: () => onShare({
 									list,
-									total: records.length - (on.includes("str") || listsOn.length || searching && q.trim() ? 0 : n.str || 0),
+									total: records.length - (on.includes("str") || listsOn.length || syncOnly || seenOnly || searching && q.trim() ? 0 : n.str || 0),
 									filtered: on.length > 0 || listsOn.length > 0 || syncOnly || seenOnly,
 									searched: searching && !!q.trim()
 								}),

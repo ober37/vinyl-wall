@@ -102,6 +102,25 @@ describe('Share your wall', () => {
     expect(within(sheet).getByText('1 of 6 records, as searched.')).toBeTruthy()
   })
 
+  it('counts streaming records in the total when the syncing chip shows them (#246)', async () => {
+    const seed = sample()
+    // everything looked up but the streaming record
+    for (const r of Object.values(seed.records))
+      Object.assign(r, { coverAsset: 'c', runtime: r.runtime || 40, aboutAt: 1, aboutV: 3, about: { ...(r.about as object), summary: 's' } })
+    seed.records.st = { title: 'Blonde', artist: 'Frank Ocean', status: 'stream', notes: [], added: 9, needsEnrich: true }
+    render(
+      <RuntimeProvider claude={fakeClaude(seed).claude}>
+        <App />
+      </RuntimeProvider>,
+    )
+    const user = userEvent.setup()
+    await screen.findAllByTestId('sleeve')
+    await user.click(screen.getByRole('button', { name: /^syncing$/ }))
+    const sheet = await openShare(user)
+    expect(draw.mock.calls[0][0].map((r) => r.id)).toEqual(['st'])
+    expect(within(sheet).getByText('1 of 6 records, as filtered.')).toBeTruthy()
+  })
+
   it('offers the phone’s share sheet where the browser allows it', async () => {
     const share = vi.fn(async () => {})
     vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { canShare: () => true, share }))
