@@ -544,24 +544,31 @@ def discogs_release(rid):
 def deezer(rec):
     j = fetch("https://api.deezer.com/search/album", {"q": f"{rec['artist']} {rec['title']}"}) or {}
     ok = [a for a in j.get("data") or [] if title_ok(rec["title"], a.get("title")) and artist_ok(rec["artist"], (a.get("artist") or {}).get("name"))]
-    ok.sort(key=lambda a: (a.get("record_type") != "album", bool(EDITION.search(a.get("title") or ""))))
+    # the album itself first: not a single, an edition, or a longer set that only starts with the title ("Blue Train:
+    # The Complete Masters"); an album of four or five tracks counts, as jazz LPs often are (#252 rehearsal)
+    ok.sort(key=lambda a: (a.get("record_type") != "album", bool(EDITION.search(a.get("title") or "")),
+                           tnorm(a.get("title")) != tnorm(rec["title"])))
     for a in ok[:2]:
         d = fetch(f"https://api.deezer.com/album/{a['id']}") or {}
-        if d.get("nb_tracks", 0) >= 6 or a is ok[-1]:
+        full = a.get("record_type") == "album" or d.get("nb_tracks", 0) >= 6
+        if full or a is ok[-1]:
             return {"cover": a.get("cover_big"), "label": d.get("label"), "year": (d.get("release_date") or "")[:4],
-                    "runtime": round(d["duration"] / 60) if d.get("duration") and d.get("nb_tracks", 0) >= 6 else None}
+                    "runtime": round(d["duration"] / 60) if d.get("duration") and full else None}
     return None
 
 
 def itunes(rec):
     j = fetch("https://itunes.apple.com/search", {"term": f"{rec['artist']} {rec['title']}", "entity": "album", "limit": 15}) or {}
     ok = [a for a in j.get("results") or [] if title_ok(rec["title"], a.get("collectionName")) and artist_ok(rec["artist"], a.get("artistName"))]
-    ok.sort(key=lambda a: (a.get("trackCount", 0) < 6, bool(EDITION.search(a.get("collectionName") or ""))))
+    # iTunes names singles and EPs "… - Single" and "… - EP"; anything else of three tracks or more can be the album
+    short = lambda a: a.get("trackCount", 0) < 3 or bool(re.search(r" - (Single|EP)$", a.get("collectionName") or ""))
+    ok.sort(key=lambda a: (short(a), bool(EDITION.search(a.get("collectionName") or "")),
+                           tnorm(a.get("collectionName")) != tnorm(rec["title"])))
     if not ok:
         return None
     a = ok[0]
     rt = None
-    if a.get("trackCount", 0) >= 6:
+    if not short(a):
         t = fetch("https://itunes.apple.com/lookup", {"id": a["collectionId"], "entity": "song"}) or {}
         ms = sum(x.get("trackTimeMillis", 0) for x in t.get("results") or [] if x.get("wrapperType") == "track")
         rt = round(ms / 60000) or None
@@ -614,7 +621,8 @@ def mb_group(rec):
     j = fetch("https://musicbrainz.org/ws/2/release-group/", {"query": q, "fmt": "json", "limit": 10}) or {}
     ok = [g for g in j.get("release-groups") or [] if title_ok(rec["title"], g.get("title"))
           and artist_ok(rec["artist"], ((g.get("artist-credit") or [{}])[0].get("name")))]
-    ok.sort(key=lambda g: g.get("primary-type") != "Album")
+    # the album itself: not a single, a compilation or a live album of the same name (#252 rehearsal)
+    ok.sort(key=lambda g: (g.get("primary-type") != "Album", bool(g.get("secondary-types")), tnorm(g.get("title")) != tnorm(rec["title"])))
     return ok[0] if ok else None
 
 

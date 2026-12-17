@@ -50,6 +50,57 @@ check("title: a soundtrack's or cast album's descriptor is matched without it (#
                                   "Interstellar [Original Score]", "Music from Big Pink"]] == ["Memoirs of a Geisha", "Hamilton", "Interstellar", "Music from Big Pink"])
 check("title: a soundtrack isn't ranked down as an edition", not L.EDITION.search("Up (Original Motion Picture Soundtrack)"))
 
+# stores and MusicBrainz: the album itself, not a longer edition or a compilation of the same name (#252 rehearsal)
+_fetch = L.fetch
+DZ = {"Kind of Blue": [(262078, "Kind Of Blue (Legacy Edition)", "album", 21, 7260), (1441464, "Kind Of Blue", "album", 5, 2760),
+                       (80129412, "Kind of Blue", "album", 5, 2640)],
+      "Blue Train": [(100448982, "Blue Train", "album", 5, 2520), (7361859, "Blue Train (Expanded Edition)", "album", 7, 3540),
+                     (354997557, "Blue Train: The Complete Masters", "album", 17, 7860)],
+      "Starlight": [(1, "Starlight", "single", 2, 400), (2, "Starlight", "album", 11, 2700)]}
+IT = {"Kind of Blue": [(268443092, "Kind of Blue", 5, [545, 566, 337, 691, 581]), (300865074, "Kind of Blue (Legacy Edition)", 22, [360] * 22)],
+      "Blue Train": [(1468202477, "Blue Train", 6, [643, 410, 427, 445, 420, 275]),
+                     (1636572781, "Blue Train: The Complete Masters", 17, [460] * 17)],
+      "Starlight": [(3, "Starlight - Single", 2, [200, 200]), (4, "Starlight", 11, [245] * 11)]}
+
+
+def fake_fetch(url, params=None, **k):
+    p = params or {}
+    if url.endswith("/search/album"):
+        t = next(t for t in DZ if t in p["q"])
+        return {"data": [{"id": i, "title": n, "record_type": rt, "artist": {"name": p["q"][:-len(t) - 1]}} for i, n, rt, _, _ in DZ[t]]}
+    if "api.deezer.com/album/" in url:
+        a = next(a for v in DZ.values() for a in v if url.endswith("/%d" % a[0]))
+        return {"nb_tracks": a[3], "duration": a[4], "release_date": "1959-08-17", "label": "Columbia"}
+    if url.endswith("/search"):
+        t = next(t for t in IT if t in p["term"])
+        return {"results": [{"collectionId": i, "collectionName": n, "artistName": p["term"][:-len(t) - 1], "trackCount": c}
+                            for i, n, c, _ in IT[t]]}
+    if url.endswith("/lookup"):
+        a = next(a for v in IT.values() for a in v if a[0] == p["id"])
+        return {"results": [{"wrapperType": "track", "trackTimeMillis": s * 1000} for s in a[3]]}
+    if "musicbrainz.org/ws/2/release-group/" in url:
+        g = lambda i, sec, c, kind="Album": {"id": i, "title": "Blue Train", "primary-type": kind, "secondary-types": sec,
+                                             "count": c, "artist-credit": [{"name": "John Coltrane"}]}
+        return {"release-groups": [g("comp", ["Compilation"], 1), g("single", None, 1, "Single"), g("live", ["Compilation", "Live"], 1),
+                                   g("album", None, 59)]}
+    return {}
+
+
+L.fetch = fake_fetch
+kob, bt = {"artist": "Miles Davis", "title": "Kind of Blue"}, {"artist": "John Coltrane", "title": "Blue Train"}
+check("store runtime: a five-track LP is the album, not its 21-track Legacy Edition (Deezer)", (L.deezer(kob) or {}).get("runtime") == 46,
+      L.deezer(kob))
+check("store runtime: not a longer set that starts with the title (Deezer)", (L.deezer(bt) or {}).get("runtime") == 42, L.deezer(bt))
+check("store runtime: a five-track LP is the album, not its Legacy Edition (iTunes)", (L.itunes(kob) or {}).get("runtime") == 45,
+      L.itunes(kob))
+check("store runtime: not a longer set that starts with the title (iTunes)", (L.itunes(bt) or {}).get("runtime") == 44, L.itunes(bt))
+star = {"artist": "Jane Doe", "title": "Starlight"}
+check("store runtime: a single is still passed over for the album", (L.deezer(star) or {}).get("runtime") == 45
+      and (L.itunes(star) or {}).get("runtime") == 45, (L.deezer(star), L.itunes(star)))
+check("musicbrainz: the album, not a compilation or live album of the same name", (L.mb_group(bt) or {}).get("id") == "album",
+      L.mb_group(bt))
+L.fetch = _fetch
+
 done = {"title": "x", "aboutAt": "2026-10-01", "aboutV": 2, "about": {"summary": "s", "source": "claude"}}
 check("redo: a summary from an older run stays", not L.needs_f(done))
 check("redo: an older run with no summary goes once more", L.needs_f({**done, "about": {}}))

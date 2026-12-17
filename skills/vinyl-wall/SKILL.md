@@ -32,7 +32,7 @@ Ask either/or questions as a yes/no where you can ("Is it new or sealed?", not "
 
 If a shop listing shows a release date still to come (a pre-order), ask whether they have it in hand before adding it as owned rather than ordered.
 
-To change a record, `update` only the fields that change, plus `needsSync: true` so the change reaches Discogs (an order that arrives moves from the wantlist to the collection).
+To change a record, `update` only the fields that change, plus `needsSync: true` so the change reaches Discogs (an order that arrives moves from the wantlist to the collection), unless the part you're reading says the change needs no `needsSync`.
 
 A record with `coverBlocked: true` had its cover removed on purpose: don't give it a cover (`coverAsset`, or `needsEnrich` for one) unless they ask. When they do, also set `coverBlocked: false`. Likewise `aboutBlocked: true` means they turned off its album and artist info (Not this artist): leave it off unless they ask, then set `aboutBlocked: false`, `aboutAt: ""`, `aboutV: 0` and `needsEnrich: true`.
 

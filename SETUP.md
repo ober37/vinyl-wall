@@ -20,7 +20,7 @@ If the person gives another base for a test (a branch or commit of this repo, as
 
 ## 1. Check the tools this needs
 
-You need all of these. Load deferred tools with ToolSearch if needed.
+You need all of these. Load deferred tools with ToolSearch if needed. Names differ between Claude apps: a tool with another name that does the same job counts (for example `publish_files` for publishing, and `db_get`, `db_list` and `db_write` for the database).
 
 | Need | Tool |
 |---|---|
@@ -58,7 +58,7 @@ skills/vinyl-wall/research.md
 skills/vinyl-wall/lists-and-streaming.md
 ```
 
-e.g. `curl -fsSL "$BASE/app/vinyl-wall.html" -o app/vinyl-wall.html` for each. Check every file downloaded (non-empty; images are real JPEGs, not HTML error pages). Read `app/vinyl-wall.html` once before publishing it. It's about 560 KB, so read it in parts (with an offset and a line limit) until you've seen all of it.
+e.g. `curl -fsSL "$BASE/app/vinyl-wall.html" -o app/vinyl-wall.html` for each. Check every file downloaded (non-empty; images are real JPEGs, not HTML error pages). Read `app/vinyl-wall.html` once before publishing it. It's about 590 KB, so read it in parts (with an offset and a line limit) until you've seen all of it.
 
 ## 3. Publish the wall
 
@@ -91,6 +91,8 @@ Publish `app/vinyl-wall.html` as a **new** artifact:
   }
   ```
 - `description`: "Album covers hanging on a rack: your vinyl collection, wishlist, listening log and gear."
+
+Some apps refuse a first publish that declares a capability such as `mcp`. If the publish is refused over `capabilities`, publish without them, then declare the full list above on the new artifact in a second call (`declare_capabilities`, or a republish to the same URL with `capabilities`, whichever the app has). Check the artifact now declares all of them before going on.
 
 Keep the returned artifact URL: this is `WALL_URL`.
 
