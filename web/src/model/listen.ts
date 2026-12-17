@@ -1,10 +1,10 @@
 // Listen on (#213): YouTube Music's search for every record, and the album on Spotify when the viewer has its connector.
 // Spotify's search never says "no match" (an unknown album returns other artists' albums), so the wall decides: an album
 // whose title and artist both match the record once tidied
-import type { Rec } from './record'
+import { DESCRIPTOR as EDITION, type Rec } from './record'
 
-const EDITION = /\b(remaster(ed)?|edition|deluxe|expanded|anniversary|version|reissue|mono|stereo|bonus)\b/
-// lowercase, accents folded, edition suffixes ("(Remastered)", "[Legacy Edition]", " - 2009 Remaster") and punctuation dropped
+// lowercase, accents folded, edition and descriptor suffixes ("(Remastered)", "[Legacy Edition]", " - 2009 Remaster",
+// "(Original Motion Picture Soundtrack)", #247) and punctuation dropped
 export function tidy(s: unknown): string {
   return String(s ?? '')
     .normalize('NFD')

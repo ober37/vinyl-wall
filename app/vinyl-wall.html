@@ -356,6 +356,22 @@ function albumFacts(r) {
 		genre && genre[0].toUpperCase() + genre.slice(1)
 	].filter(Boolean).join(" · "), ab.recorded ? "Recorded " + String(ab.recorded) : ""].filter(Boolean);
 }
+var DESCRIPTOR = /\b(remaster(ed)?|edition|deluxe|expanded|anniversary|version|reissue|mono|stereo|bonus|soundtracks?|score|motion picture|cast recording|original cast|music from|ost)\b/i;
+function titleParts(title) {
+	let name = title.trim();
+	const parts = [];
+	for (;;) {
+		const m = name.match(/\s*(?:\(([^()]*)\)|\[([^[\]]*)\]|\s-\s([^-]+))$/);
+		const words = m && (m[1] ?? m[2] ?? m[3]).trim();
+		if (!m || !words || !DESCRIPTOR.test(words) || !name.slice(0, m.index).trim()) break;
+		parts.unshift(words);
+		name = name.slice(0, m.index).trim();
+	}
+	return {
+		name,
+		descriptor: parts.join(" · ")
+	};
+}
 var hash = (s) => {
 	let h = 0;
 	for (const c of s) h = h * 31 + c.charCodeAt(0) | 0;
@@ -4703,6 +4719,7 @@ function hangTag(r) {
 // src/wall/Face.tsx
 function Face({ title, artist, hue, cover, className = "", small }) {
 	const [failed, setFailed] = useState(false);
+	const { name, descriptor } = titleParts(title);
 	if (cover && !failed) return /* @__PURE__ */ jsx("img", {
 		src: cover,
 		alt: "",
@@ -4714,9 +4731,15 @@ function Face({ title, artist, hue, cover, className = "", small }) {
 	return /* @__PURE__ */ jsxs("div", {
 		className: `flex flex-col justify-between overflow-hidden text-(--cover-ink) ${small ? "p-2" : "p-3"} ${className}`,
 		style: { background: `linear-gradient(150deg, ${faceColors(hue).join(", ")})` },
-		children: [/* @__PURE__ */ jsx("span", {
-			className: `font-display leading-[0.95] font-extrabold break-words uppercase ${small ? "text-base" : "text-2xl"}`,
-			children: title || "Untitled"
+		children: [/* @__PURE__ */ jsxs("span", {
+			className: "min-w-0",
+			children: [/* @__PURE__ */ jsx("span", {
+				className: `font-display block leading-[0.95] font-extrabold break-words uppercase ${small ? "line-clamp-3 text-base" : "line-clamp-4 text-2xl"}`,
+				children: name || "Untitled"
+			}), descriptor && !small && /* @__PURE__ */ jsx("span", {
+				className: "mt-1.5 line-clamp-2 block font-mono text-[0.625rem] leading-tight opacity-85",
+				children: descriptor
+			})]
 		}), !small && /* @__PURE__ */ jsx("span", {
 			className: "font-mono text-xs opacity-85",
 			children: artist
@@ -4839,6 +4862,7 @@ var Sleeve = memo(function Sleeve({ id, title, artist, meta, cover, hue, tagText
 		text: tagText,
 		tone: tagTone
 	} : null;
+	const { name, descriptor } = titleParts(title);
 	return /* @__PURE__ */ jsx("li", {
 		className: "slot",
 		children: /* @__PURE__ */ jsxs("div", {
@@ -4891,7 +4915,11 @@ var Sleeve = memo(function Sleeve({ id, title, artist, meta, cover, hue, tagText
 						}),
 						/* @__PURE__ */ jsx("div", {
 							className: "text-ink text-sm leading-tight font-semibold break-words",
-							children: title
+							children: name
+						}),
+						descriptor && /* @__PURE__ */ jsx("div", {
+							className: "text-ink-2 truncate text-[0.6875rem]",
+							children: descriptor
 						}),
 						/* @__PURE__ */ jsx("div", {
 							className: "text-ink-2 text-[0.8125rem] break-words",
@@ -10308,9 +10336,8 @@ function ViewBody({ r, msg, onMoved, onAddWhy, onEditCopy, want, setWant, tab, s
 	});
 }
 // src/model/listen.ts
-var EDITION = /\b(remaster(ed)?|edition|deluxe|expanded|anniversary|version|reissue|mono|stereo|bonus)\b/;
 function tidy(s) {
-	return String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s*[([][^)\]]*[)\]]/g, (m) => EDITION.test(m) ? "" : m).replace(/\s+-\s+[^-]*$/, (m) => EDITION.test(m) ? "" : m).replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/^the /, "");
+	return String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s*[([][^)\]]*[)\]]/g, (m) => DESCRIPTOR.test(m) ? "" : m).replace(/\s+-\s+[^-]*$/, (m) => DESCRIPTOR.test(m) ? "" : m).replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim().replace(/^the /, "");
 }
 var OWN = {
 	ytm: "listenYtm",
@@ -12567,6 +12594,10 @@ overflow:hidden}
 display:-webkit-box;
 overflow:hidden}
 .line-clamp-3{-webkit-line-clamp:3;
+-webkit-box-orient:vertical;
+display:-webkit-box;
+overflow:hidden}
+.line-clamp-4{-webkit-line-clamp:4;
 -webkit-box-orient:vertical;
 display:-webkit-box;
 overflow:hidden}
