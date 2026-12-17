@@ -183,8 +183,12 @@ def words(s):
     return "".join(w for w in re.split(r"[^a-z0-9]+", s) if w and w != "the")
 
 
-def strip_title(s):  # "Okapi - EP", "Noir (Deluxe Edition)" -> the title alone
-    return re.sub(r"\s+-\s+(single|ep)\s*$", "", EDITION.sub("", s or "").strip(), flags=re.I)
+# a soundtrack's or cast album's descriptor (#247): matched without it, but not ranked down like an edition
+SOUNDTRACK = re.compile(r"[(\[][^)\]]*(soundtracks?|score|motion picture|cast recording|original cast|music from|ost)\b[^)\]]*[)\]]", re.I)
+
+
+def strip_title(s):  # "Okapi - EP", "Noir (Deluxe Edition)", "Up (Original Motion Picture Soundtrack)" -> the title alone
+    return re.sub(r"\s+-\s+(single|ep)\s*$", "", SOUNDTRACK.sub("", EDITION.sub("", s or "")).strip(), flags=re.I)
 
 
 def tnorm(s):

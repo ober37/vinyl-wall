@@ -243,6 +243,25 @@ export function albumFacts(r: Rec): string[] {
   return [line, ab.recorded ? 'Recorded ' + String(ab.recorded) : ''].filter(Boolean)
 }
 
+// a title's edition or descriptor words, like "(Deluxe Edition)", "[Remastered]" or "(Original Motion Picture Soundtrack)"
+// (#247): Listen on matches without them, and the wall shows them under the album's name
+export const DESCRIPTOR =
+  /\b(remaster(ed)?|edition|deluxe|expanded|anniversary|version|reissue|mono|stereo|bonus|soundtracks?|score|motion picture|cast recording|original cast|music from|ost)\b/i
+// the title split for display: the album's name, and its trailing descriptors ("(Original Motion Picture Soundtrack)",
+// " - 2009 Remaster"), several kept in order. The stored title never changes; a title that's only a descriptor stays whole
+export function titleParts(title: string): { name: string; descriptor: string } {
+  let name = title.trim()
+  const parts: string[] = []
+  for (;;) {
+    const m = name.match(/\s*(?:\(([^()]*)\)|\[([^[\]]*)\]|\s-\s([^-]+))$/)
+    const words = m && (m[1] ?? m[2] ?? m[3]).trim()
+    if (!m || !words || !DESCRIPTOR.test(words) || !name.slice(0, m.index).trim()) break
+    parts.unshift(words)
+    name = name.slice(0, m.index).trim()
+  }
+  return { name, descriptor: parts.join(' · ') }
+}
+
 // Sleeves. The disc label and generated cover colours come from the title and artist, as in production: per-record data
 // (like a cover photo), not design tokens.
 const hash = (s: string) => {

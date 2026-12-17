@@ -10,7 +10,7 @@ import { allLists, listKey } from '../model/lists'
 import type { Shown } from '../model/share'
 import { hangTag } from '../model/copyOrders'
 import { RECENT_DAYS, recentSighting } from '../model/sightings'
-import { coverUrl, hueOf, kindOf, type Rec, type Tag } from '../model/record'
+import { coverUrl, hueOf, kindOf, titleParts, type Rec, type Tag } from '../model/record'
 import type { Background } from '../model/site'
 import { Face } from './Face'
 
@@ -122,6 +122,7 @@ const Sleeve = memo(function Sleeve({ id, title, artist, meta, cover, hue, tagTe
   onOpen: (id: string) => void
 }) {
   const tag = tagText ? { text: tagText, tone: tagTone } : null
+  const { name, descriptor } = titleParts(title)
   return (
     <li className="slot">
       <div className="hanger">
@@ -160,7 +161,8 @@ const Sleeve = memo(function Sleeve({ id, title, artist, meta, cover, hue, tagTe
                 Example
               </span>
             )}
-            <div className="text-ink text-sm leading-tight font-semibold break-words">{title}</div>
+            <div className="text-ink text-sm leading-tight font-semibold break-words">{name}</div>
+            {descriptor && <div className="text-ink-2 truncate text-[0.6875rem]">{descriptor}</div>}
             <div className="text-ink-2 text-[0.8125rem] break-words">{artist}</div>
             {meta && <div className="text-ink-2 mt-0.5 font-mono text-[0.6875rem]">{meta}</div>}
           </div>

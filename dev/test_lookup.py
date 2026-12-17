@@ -45,6 +45,10 @@ check("artist article: a section's subsections come with it", head == "Coda" and
       and "Toured" not in (text or ""), (head, text))
 check("artist article: a sentence-initial word isn't a mention",
       L.album_section("Lead.\n\n== History ==\nNoise is what the album was built on, said the drummer about the whole record.", "Noise") is None)
+check("title: a soundtrack's or cast album's descriptor is matched without it (#247)",
+      [L.strip_title(t) for t in ["Memoirs of a Geisha (Original Motion Picture Soundtrack)", "Hamilton (Original Broadway Cast Recording)",
+                                  "Interstellar [Original Score]", "Music from Big Pink"]] == ["Memoirs of a Geisha", "Hamilton", "Interstellar", "Music from Big Pink"])
+check("title: a soundtrack isn't ranked down as an edition", not L.EDITION.search("Up (Original Motion Picture Soundtrack)"))
 
 done = {"title": "x", "aboutAt": "2026-10-01", "aboutV": 2, "about": {"summary": "s", "source": "claude"}}
 check("redo: a summary from an older run stays", not L.needs_f(done))
