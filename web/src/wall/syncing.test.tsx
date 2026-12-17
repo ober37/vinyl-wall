@@ -62,6 +62,22 @@ describe('the syncing chip', () => {
     await waitFor(() => expect(screen.getByText('Nothing syncing matches “coltranex”.')).toBeTruthy())
   })
 
+  it('shows streaming records it counts, which the wall otherwise keeps off until their chip is picked (#246)', async () => {
+    const { fake, user } = setup()
+    await screen.findAllByTestId('sleeve')
+    await act(async () => fake.remote('s1', { id: 's1', title: 'Memoirs of a Geisha', artist: 'John Williams', status: 'stream', needsEnrich: true, added: 9 }))
+    await done(fake, 'r3')
+    await done(fake, 'r7')
+    expect(sleeves()).not.toContain('s1')
+    await user.click(chip()!)
+    expect(sleeves()).toEqual(['s1'])
+    expect(total()).toBe('1 record')
+    // a status chip still narrows it
+    await user.click(screen.getByRole('button', { name: /owned/ }))
+    expect(sleeves()).toEqual([])
+    expect(screen.getByText('Nothing syncing with this filter.')).toBeTruthy()
+  })
+
   it('drops a record that finishes and takes in one that starts', async () => {
     const { fake, user } = setup()
     await screen.findAllByTestId('sleeve')
