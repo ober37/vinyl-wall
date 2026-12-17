@@ -59,4 +59,6 @@ When they say a shop had an album they want but they didn't buy it ("they also h
 - `d`: the day they saw it, `YYYY-MM-DD` (today unless they say otherwise).
 - `price`, `pressing`, `note`: only what they tell you (`price` as a number, no `$`).
 
+When the shop isn't on their list, ask once after saving whether to add it, as in Not on their shops yet in `SKILL.md`.
+
 It needs no `needsSync`. Never change or remove existing sightings unless they ask. The wall tags the record "Seen …" for 30 days and lists it under that shop in Settings → Shops.

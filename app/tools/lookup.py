@@ -560,8 +560,11 @@ def deezer(rec):
 def itunes(rec):
     j = fetch("https://itunes.apple.com/search", {"term": f"{rec['artist']} {rec['title']}", "entity": "album", "limit": 15}) or {}
     ok = [a for a in j.get("results") or [] if title_ok(rec["title"], a.get("collectionName")) and artist_ok(rec["artist"], a.get("artistName"))]
-    # iTunes names singles and EPs "… - Single" and "… - EP"; anything else of three tracks or more can be the album
-    short = lambda a: a.get("trackCount", 0) < 3 or bool(re.search(r" - (Single|EP)$", a.get("collectionName") or ""))
+    # iTunes names singles and EPs "… - Single" and "… - EP": a single never counts, an EP only from six tracks (as
+    # before); anything else of three tracks or more can be the album
+    n_name = lambda a: a.get("collectionName") or ""
+    short = lambda a: (a.get("trackCount", 0) < 3 or n_name(a).endswith(" - Single")
+                       or (n_name(a).endswith(" - EP") and a.get("trackCount", 0) < 6))
     ok.sort(key=lambda a: (short(a), bool(EDITION.search(a.get("collectionName") or "")),
                            tnorm(a.get("collectionName")) != tnorm(rec["title"])))
     if not ok:

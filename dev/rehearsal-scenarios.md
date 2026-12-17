@@ -25,6 +25,7 @@ Add a scenario when a PR changes what the chat skill does; keep each one a singl
 ## b. Seen in a shop
 
 - **Request:** On my Vinyl Wall <WALL>, note that I saw Blue Train by John Coltrane at Reckless Records today for $28.
+- **If asked:** Don't add Reckless Records to my shops.
 - **Reads:** `shops.md`
 - **Wall:**
   - Blue Train has one sighting: `shop` "Reckless Records", `d` today, `price` 28 (a number).

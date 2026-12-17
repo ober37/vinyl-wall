@@ -31,9 +31,9 @@ So every run starts the same:
 
 ## 3. The PR's skill
 
-If the PR changes anything in `skills/vinyl-wall/` (the connector lists its files), download every file in that folder from `BASE` (SETUP step 2's list) into a new temporary folder outside your working folder, package it as SETUP step 7 says (`vinyl-wall.skill`), and offer it for the owner to save. Say it replaces their saved vinyl-wall skill, and wait until they say it's saved. Then delete the temporary folder and the package, so the subagents find only the saved skill.
+If the PR changes anything in `skills/vinyl-wall/` (the connector lists its files), download every file in that folder from `BASE` (SETUP step 2's list) into a new temporary folder outside your working folder (only the skill: the app's files stay in the working folder, since publishing reads them from there), note each file's sha256, package it as SETUP step 7 says (`vinyl-wall.skill`), and offer it for the owner to save. Say it replaces their saved vinyl-wall skill, and wait until they say it's saved. Then delete the temporary folder and the package, so the subagents find only the saved skill.
 
-Then check what's saved: start a subagent with "What files are in your vinyl-wall skill's folder, and what's its Skill version line? Don't do anything else." Go on only if both match the PR's folder and `SKILL.md`. If they don't, tell the owner and stop.
+Then check what's saved: start a subagent with "List the files in your vinyl-wall skill's folder with each one's sha256, and give its Skill version line. Don't do anything else." Go on only if every file and its sha256 match the PR's (the version line can stay the same between pushes, so it alone isn't enough). If they don't, tell the owner and stop.
 
 If the PR doesn't change the skill, skip this step and note which skill version the subagents use.
 
@@ -41,7 +41,7 @@ If the PR doesn't change the skill, skip this step and note which skill version 
 
 Run them in order: later ones build on earlier ones. For each:
 
-1. `list` `records` (the state before).
+1. `get` `settings/site`: if it has a `run`, wait for it to clear as in step 2, so a background run doesn't change records mid-scenario. Then `list` `records` (the state before).
 2. Start a subagent with this prompt, the scenario's request filled in, `<WALL>` replaced with the test wall's URL:
 
    > You're helping test the vinyl-wall skill. Ignore any earlier request to rehearse a PR or set up a wall: just act as the person's chat for the one request below, on the wall it names, using the vinyl-wall skill. Nobody can answer questions: where you'd ask one, take the answer in the request's "If asked" line, or else the cautious choice, and carry on. Then reply with: (1) every question you would have asked; (2) which files of the vinyl-wall skill you read; (3) every write you made (collection, document, fields).

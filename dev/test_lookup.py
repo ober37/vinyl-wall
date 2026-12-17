@@ -60,7 +60,8 @@ DZ = {"Kind of Blue": [(262078, "Kind Of Blue (Legacy Edition)", "album", 21, 72
 IT = {"Kind of Blue": [(268443092, "Kind of Blue", 5, [545, 566, 337, 691, 581]), (300865074, "Kind of Blue (Legacy Edition)", 22, [360] * 22)],
       "Blue Train": [(1468202477, "Blue Train", 6, [643, 410, 427, 445, 420, 275]),
                      (1636572781, "Blue Train: The Complete Masters", 17, [460] * 17)],
-      "Starlight": [(3, "Starlight - Single", 2, [200, 200]), (4, "Starlight", 11, [245] * 11)]}
+      "Starlight": [(3, "Starlight - Single", 2, [200, 200]), (4, "Starlight", 11, [245] * 11)],
+      "Okapi": [(5, "Okapi - EP", 7, [240] * 7)], "Moth": [(6, "Moth - EP", 4, [240] * 4)]}
 
 
 def fake_fetch(url, params=None, **k):
@@ -97,6 +98,9 @@ check("store runtime: not a longer set that starts with the title (iTunes)", (L.
 star = {"artist": "Jane Doe", "title": "Starlight"}
 check("store runtime: a single is still passed over for the album", (L.deezer(star) or {}).get("runtime") == 45
       and (L.itunes(star) or {}).get("runtime") == 45, (L.deezer(star), L.itunes(star)))
+check("store runtime: an EP of six tracks or more keeps its runtime, a shorter one doesn't (iTunes)",
+      (L.itunes({"artist": "Novelists", "title": "Okapi"}) or {}).get("runtime") == 28
+      and (L.itunes({"artist": "Jane Doe", "title": "Moth"}) or {}).get("runtime") is None)
 check("musicbrainz: the album, not a compilation or live album of the same name", (L.mb_group(bt) or {}).get("id") == "album",
       L.mb_group(bt))
 L.fetch = _fetch
