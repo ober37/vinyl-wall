@@ -8,6 +8,8 @@ Release: **v1.2.0**. All file links below point at this tag. Replace `v1.2.0` on
 BASE = https://raw.githubusercontent.com/ober37/vinyl-wall/v1.2.0
 ```
 
+If the person gives another base for a test (a branch or commit of this repo, as `dev/rehearse.md` does), use it in place of `BASE` throughout.
+
 ---
 
 ## 0. Ground rules
@@ -18,7 +20,7 @@ BASE = https://raw.githubusercontent.com/ober37/vinyl-wall/v1.2.0
 
 ## 1. Check the tools this needs
 
-You need all of these. Load deferred tools with ToolSearch if needed.
+You need all of these. Load deferred tools with ToolSearch if needed. Names differ between Claude apps: a tool with another name that does the same job counts (for example `publish_files` for publishing, and `db_get`, `db_list` and `db_write` for the database).
 
 | Need | Tool |
 |---|---|
@@ -29,7 +31,7 @@ You need all of these. Load deferred tools with ToolSearch if needed.
 
 If any is missing, stop and tell the person plainly which capability their Claude setup is missing (for example, "this session can't create scheduled tasks"), and that the wall needs it. Don't build a partial install.
 
-If the person already has a Vinyl Wall (check `Artifact` `action: "list"` for an artifact titled "Vinyl Wall" or with their custom title, or ask), go to **Updating** at the end instead.
+If the person already has a Vinyl Wall (check `Artifact` `action: "list"` for an artifact titled "Vinyl Wall" or with their custom title, or ask), go to **Updating** at the end instead, unless they ask for a new, separate wall (a test wall, for example): then install it as a new artifact with its own background task, and never open or change their other walls or tasks.
 
 ## 2. Download the files
 
@@ -49,9 +51,14 @@ app/backgrounds/coffee-shop.jpg
 app/backgrounds/coffee-shop-2.jpg
 tasks/background-task.md
 skills/vinyl-wall/SKILL.md
+skills/vinyl-wall/copies-and-orders.md
+skills/vinyl-wall/merging.md
+skills/vinyl-wall/shops.md
+skills/vinyl-wall/research.md
+skills/vinyl-wall/lists-and-streaming.md
 ```
 
-e.g. `curl -fsSL "$BASE/app/vinyl-wall.html" -o app/vinyl-wall.html` for each. Check every file downloaded (non-empty; images are real JPEGs, not HTML error pages). Read `app/vinyl-wall.html` once before publishing it. It's about 560 KB, so read it in parts (with an offset and a line limit) until you've seen all of it.
+e.g. `curl -fsSL "$BASE/app/vinyl-wall.html" -o app/vinyl-wall.html` for each. Check every file downloaded (non-empty; images are real JPEGs, not HTML error pages). Read `app/vinyl-wall.html` once before publishing it. It's about 590 KB, so read it in parts (with an offset and a line limit) until you've seen all of it.
 
 ## 3. Publish the wall
 
@@ -84,6 +91,8 @@ Publish `app/vinyl-wall.html` as a **new** artifact:
   }
   ```
 - `description`: "Album covers hanging on a rack: your vinyl collection, wishlist, listening log and gear."
+
+Some apps refuse a first publish that declares a capability such as `mcp`. If the publish is refused over `capabilities`, publish without them, then declare the full list above on the new artifact in a second call (`declare_capabilities`, or a republish to the same URL with `capabilities`, whichever the app has). Check the artifact now declares all of them before going on.
 
 Keep the returned artifact URL: this is `WALL_URL`.
 
@@ -128,7 +137,7 @@ Report each check in one line. If one fails, fix it once; if it still fails, say
 
 ## 7. Offer the chat skill
 
-`skills/vinyl-wall/SKILL.md` teaches a chat how to add records to the wall (for example, looking up the shop's website). Offer it as one of the person's own skills, the review card they save with one click, and tell them in one sentence what it's for. If they save it, `update` `settings/site` with `{"skillVersion": <the number on its "Skill version" line>}`. If they skip it, or this session can't offer skills, carry on: the wall works without it, and you can give them the file to add under Settings → Skills later.
+`skills/vinyl-wall/` is a skill that teaches a chat how to add records to the wall (for example, looking up the shop's website): `SKILL.md` and the parts it reads when a request needs them. Package the folder as `vinyl-wall.skill`, a zip of the `vinyl-wall` folder with every file in it and the folder at the top (`vinyl-wall/SKILL.md`, …). Offer that file for the person to save as one of their own skills, and tell them in one sentence what it's for. Don't offer the one-click skill card instead: it saves `SKILL.md` alone, without the other parts. If they can only download the file, tell them to add it under Settings → Skills. If they save it, `update` `settings/site` with `{"skillVersion": <the number on its "Skill version" line>}`. If they skip it, or this session can't offer skills, carry on: the wall works without it, and you can give them the file to add under Settings → Skills later.
 
 ## 8. Hand over
 
@@ -175,7 +184,7 @@ The wall's background task checks for new releases (background-task part E), and
    **Upgrade 5** (from v1.2.x):
    - *Add RSD MRKT to an edited shop list.* RSD MRKT became a default shop in 1.3, and a wall that has edited its shops keeps the list it saved. `get` `settings/site`: if `shops` is a list and none of its shops has a `url` on `rsdmrkt.com`, `update` `settings/site` with that list plus `{"id": "rsdmrkt", "name": "RSD MRKT", "kind": "market", "url": "https://rsdmrkt.com/", "search": "https://rsdmrkt.com/search?q={q}", "upc": "https://rsdmrkt.com/upc/{upc}"}` at the end (pin to its version). If `shops` is missing (the wall uses the defaults) or already has RSD MRKT, leave it.
 
-6. **Chat skill.** Read the number on the "Skill version" line of the downloaded `skills/vinyl-wall/SKILL.md`. If it's higher than `skillVersion` in `settings/site` (missing means `0`), offer the skill as in setup step 7, saying it replaces their saved copy, and `update` `skillVersion` if they save it. Otherwise skip this.
+6. **Chat skill.** Read the number on the "Skill version" line of the downloaded `skills/vinyl-wall/SKILL.md`. If it's higher than `skillVersion` in `settings/site` (missing means `0`), offer the skill as in setup step 7 (the packaged `vinyl-wall.skill`), saying it replaces their saved copy, and `update` `skillVersion` if they save it. Otherwise skip this.
 7. **Unused images (only if the person asks to tidy up).** List the page's assets (`Artifact` `action: "list"`, `scope: "assets"`) and find ids that no record (`coverAsset`, `coverOriginal`) and no setting (`settings/site` `bg.assetId`, `uploads[].id`) refers to. Show them to the person and delete only the ones they approve.
 8. Tell the person what changed in one or two lines, from `$BASE/CHANGELOG.md`: the entries newer than the version they had (the `vinyl-wall-version` meta in the page you read in step 1; older pages have `const APP_VERSION`).
 

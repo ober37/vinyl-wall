@@ -51,6 +51,40 @@ allowed = (".html", ".txt", ".jpg", ".png", ".json", ".css", ".js")
 check("setup: every published path is an allowed web file type", files and all(p.endswith(allowed) for p in files),
       [p for p in files if not p.endswith(allowed)])
 
+# --- the chat skill (#241): SETUP downloads every file in its folder, SKILL.md's index names every part, each section
+# is in one file, and a reference to another file names a section or label that file has
+skill_dir = os.path.join(root, "skills", "vinyl-wall")
+parts = sorted(f for f in os.listdir(skill_dir) if f.endswith(".md"))
+check("skill: SETUP downloads every file in skills/vinyl-wall/, and only those",
+      sorted(f.split("/")[-1] for f in downloads if f.startswith("skills/vinyl-wall/")) == parts, parts)
+skill_index = section(read("skills/vinyl-wall/SKILL.md"), "The rest of the skill")
+check("skill: SKILL.md's index names every part", all("`" + p + "`" in skill_index for p in parts if p != "SKILL.md"),
+      [p for p in parts if p != "SKILL.md" and "`" + p + "`" not in skill_index])
+texts = {p: read("skills/vinyl-wall/" + p) for p in parts}
+heads = [h for t in texts.values() for h in re.findall(r"^## (.+)$", t, re.M)]
+check("skill: each section is in one file", len(heads) == len(set(heads)), sorted({h for h in heads if heads.count(h) > 1}))
+refs = [(p, name, f) for p, t in texts.items() for name, f in re.findall(r"(?:see|as in) ([A-Z][^()`]*?) in `([\w-]+\.md)`", t)]
+bad = [r for r in refs if r[2] not in texts or not re.search(r"^## " + re.escape(r[1]) + r"$|\*\*" + re.escape(r[1]) + r":\*\*", texts[r[2]], re.M)]
+check("skill: every reference to another part names a section or label it has", refs and not bad, bad or "none found")
+
+# --- rehearsing a PR (#241): the scenarios are complete and name real parts, and SETUP keeps the two rules rehearse.md uses
+scen = read("dev/rehearsal-scenarios.md")
+start = re.search(r"```json\n(.*?)```", section(scen, "Starting records"), re.S)
+try:
+    start = json.loads(start.group(1)) if start else {}
+except ValueError:
+    start = {}
+check("rehearsal: the starting records parse, each with a title, artist and status",
+      start and all({"title", "artist", "status"} <= set(r) for r in start.values()))
+cases = re.findall(r"^## ([a-z])\. .*?$(.*?)(?=^## |\Z)", scen, re.M | re.S)
+check("rehearsal: every scenario has a Request, Reads and Wall",
+      cases and all(all("**" + k + ":**" in body for k in ("Request", "Reads", "Wall")) for _, body in cases),
+      [c for c, body in cases if not all("**" + k + ":**" in body for k in ("Request", "Reads", "Wall"))] or "none found")
+named = {f for _, body in cases for f in re.findall(r"`([\w-]+\.md)`", re.search(r"\*\*Reads:\*\*(.*)", body).group(1))}
+check("rehearsal: every part a scenario reads exists", named and named <= set(parts), sorted(named - set(parts)) or "none named")
+check("setup: an install can be a separate wall beside an existing one", "unless they ask for a new, separate wall" in section(setup, "1."))
+check("setup: a test can give another base in place of BASE", "use it in place of `BASE`" in setup.split("## 0.")[0])
+
 # --- the task reads only paths SETUP publishes
 paths = re.findall(r'path "([^"]+)"', task)
 check("task: every path it reads is one SETUP publishes", paths and set(paths) <= set(files), sorted(set(paths) - set(files)) or "none found")
