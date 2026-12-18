@@ -168,7 +168,7 @@ describe('several owned copies (#121)', () => {
   it("search finds a record by another copy's catalog number", async () => {
     const { user } = setup()
     await user.click(await screen.findByRole('button', { name: /Search/ }))
-    await user.type(screen.getByRole('searchbox'), 'BST 81577')
+    await user.type(screen.getByRole('combobox', { name: 'Search the wall' }), 'BST 81577')
     await waitFor(() => expect(screen.queryByRole('button', { name: /Open Giant Steps/ })).toBeNull())
     expect(screen.getByRole('button', { name: /Open Blue Train/ })).toBeTruthy()
   })

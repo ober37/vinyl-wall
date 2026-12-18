@@ -56,9 +56,9 @@ describe('the syncing chip', () => {
     expect(screen.getByText('Nothing syncing with this filter.')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: /someday/ }))
     await user.click(screen.getByRole('button', { name: 'Search the wall' }))
-    await user.type(screen.getByRole('searchbox', { name: 'Search the wall' }), 'coltrane')
+    await user.type(screen.getByRole('combobox', { name: 'Search the wall' }), 'coltrane')
     await waitFor(() => expect(sleeves()).toEqual(['r3']))
-    await user.type(screen.getByRole('searchbox', { name: 'Search the wall' }), 'x')
+    await user.type(screen.getByRole('combobox', { name: 'Search the wall' }), 'x')
     await waitFor(() => expect(screen.getByText('Nothing syncing matches “coltranex”.')).toBeTruthy())
   })
 

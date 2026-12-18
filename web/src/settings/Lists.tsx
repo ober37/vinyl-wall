@@ -2,17 +2,24 @@ import { useState } from 'react'
 import { Button } from '@appica/ui-react/button'
 import { Fieldset, FieldsetLegend } from '@appica/ui-react/fieldset'
 import { Input } from '@appica/ui-react/input'
-import { allLists, LIST_MAX, listName, onList, removeListPatch, renameListPatch, renameSaved, saveList, savedLists, unsaveList } from '../model/lists'
+import { allLists, LIST_MAX, listKey, listName, onList, removeListPatch, renameListPatch, renameSaved, saveList, savedLists, unsaveList } from '../model/lists'
+import { searchListsOf } from '../model/filter'
+import { ListIcon } from '../wall/Wall'
 import type { Rec } from '../model/record'
 import { useRuntime } from '../runtime/runtime'
 import { Confirm } from '../sheet/Confirm'
 
 // Settings' lists (#215): each list, to pin to the wall as a chip or unpin (#230), and behind Edit,
 // to rename or delete. A list is only its name on its records, so renaming and deleting write each of them; deleting takes
-// the name off and never removes a record. A pinned list stays pinned when renamed, and stops being pinned when deleted
+// the name off and never removes a record. A pinned list stays pinned when renamed, and stops being pinned when deleted.
+// A list that updates itself (#253) sits among them with a search icon: renaming or deleting it changes only its setting
 export function ListsSection() {
   const { records, mutate, settings, saveSettings } = useRuntime()
-  const lists = allLists(records)
+  const searches = searchListsOf(settings)
+  const lists = [...allLists(records).map((l) => ({ ...l, search: false })), ...searches.map((x) => ({ name: x.name, n: 0, search: true }))].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }),
+  )
+  const isSearch = (name: string) => searches.some((x) => listKey(x.name) === listKey(name))
   const saved = savedLists(settings)
   const [editing, setEditing] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
@@ -32,7 +39,14 @@ export function ListsSection() {
     const to = listName(draft)
     setEditing(null)
     if (!to || to === from) return
+    // a list that updates itself keeps a name of its own: no other list can take it, and it can't take another's
+    if (listKey(to) !== listKey(from) && (isSearch(from) || isSearch(to)) && lists.some((l) => listKey(l.name) === listKey(to)))
+      return setMsg(`There's a list called ${to}.`)
     if (saved.includes(from.toLowerCase())) saveSettings({ savedLists: renameSaved(saved, from, to) })
+    if (isSearch(from)) {
+      saveSettings({ searchLists: searches.map((x) => (listKey(x.name) === listKey(from) ? { ...x, name: to } : x)) })
+      return setMsg(`Renamed to ${to}.`)
+    }
     each(from, (latest) => renameListPatch(latest, from, to), `Renamed to ${to}.`)
   }
 
@@ -78,7 +92,14 @@ export function ListsSection() {
             ) : (
               // the buttons sit close, and Edit's text meets the sheet's edge; no count (#233)
               <li key={l.name} className="flex items-center gap-x-1">
-                <span className="text-foreground-intense min-w-0 flex-1 break-words">{l.name}</span>
+                <span className="text-foreground-intense flex min-w-0 flex-1 items-center gap-1.5 break-words">
+                  {l.search && (
+                    <span title="Updates itself from a search" className="text-foreground-muted inline-flex">
+                      <ListIcon search />
+                    </span>
+                  )}
+                  {l.name}
+                </span>
                 {/* Pin in the accent's outline, Unpin quiet, so the two read apart at a glance; one width for both, so the
                     rows line up */}
                 <Button
@@ -119,6 +140,10 @@ export function ListsSection() {
         onYes={() => {
           const name = deleting!
           if (saved.includes(name.toLowerCase())) saveSettings({ savedLists: unsaveList(saved, name) })
+          if (isSearch(name)) {
+            saveSettings({ searchLists: searches.filter((x) => listKey(x.name) !== listKey(name)) })
+            return setMsg(`Deleted ${name}. Its records are still on the wall.`)
+          }
           each(name, (latest) => removeListPatch(latest, name), `Deleted ${name}. Its records are still on the wall.`)
         }}
         onClose={() => setDeleting(null)}
