@@ -216,6 +216,8 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
   const [sugOpen, setSugOpen] = useState(false)
   const sugs = searching ? suggest(records, q, terms) : []
   const sugKey = (t: Term) => t.k + '|' + t.v
+  // what narrowed the wall, for the share picture to name (#255): the picked lists, then the search's chips and words
+  const shareNames = (lists: string[]) => [...lists.map((x) => listNames.find((l) => listKey(l.name) === listKey(x))?.name ?? x), ...(searching ? [...terms.map(termText), ...(q.trim() ? [`“${q.trim()}”`] : [])] : [])]
   // the search as words, for the empty wall's message
   const sq = [...terms.map(termText), q.trim()].filter(Boolean).join(' + ')
   // naming a search to keep as a list (#253): the name being typed, or null
@@ -315,7 +317,7 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                     aria-label="Share your wall"
                     className={ROUND}
                     // out of the wall's records: streaming counts only once its chip is picked (#214)
-                    onClick={() => onShare({ list, total: records.length - (on.includes('str') || listsOn.length || syncOnly || seenOnly || (searching && (q.trim() || terms.length)) ? 0 : n.str || 0), filtered: on.length > 0 || listsOn.length > 0 || syncOnly || seenOnly, searched: searching && !!(q.trim() || terms.length) })}
+                    onClick={() => onShare({ list, total: records.length - (on.includes('str') || listsOn.length || syncOnly || seenOnly || (searching && (q.trim() || terms.length)) ? 0 : n.str || 0), filtered: on.length > 0 || listsOn.length > 0 || syncOnly || seenOnly, searched: searching && !!(q.trim() || terms.length), names: shareNames(listsOn) })}
                   >
                     <ShareIcon />
                   </Button>

@@ -2,8 +2,12 @@
 import { countByKey, FKEYS, FLABEL } from './filter'
 import type { Rec } from './record'
 
-// what the wall shows when Share is tapped: its filter and search, and how many records it has in all
-export type Shown = { list: Rec[]; total: number; filtered: boolean; searched: boolean }
+// what the wall shows when Share is tapped: its filter and search, and how many records it has in all. `names` (#255):
+// what narrowed it that the picture names, the picked lists, then the search's chips and words
+export type Shown = { list: Rec[]; total: number; filtered: boolean; searched: boolean; names?: string[] }
+
+// the picture's line naming them, under its title: "Road trip  ·  Produced by Rick Rubin  ·  “blue”"; none, no line
+export const namesLine = (names: string[] = []) => names.filter(Boolean).join('  ·  ')
 
 // at most this many sleeves in the picture, then "+ N more"
 export const SHARE_MAX = 40
