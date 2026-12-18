@@ -180,11 +180,11 @@ describe('labels and messages', () => {
   it('hides Search on an empty wall, and says when the filter narrows a search to nothing', async () => {
     const { user } = setup()
     await user.click(await screen.findByRole('button', { name: 'Search the wall' }))
-    await user.type(screen.getByRole('searchbox'), 'zzz')
+    await user.type(screen.getByRole('combobox', { name: 'Search the wall' }), 'zzz')
     expect(await screen.findByText('Nothing on the wall matches “zzz”.')).toBeTruthy()
-    await user.clear(screen.getByRole('searchbox'))
+    await user.clear(screen.getByRole('combobox', { name: 'Search the wall' }))
     await user.click(screen.getByRole('button', { name: /on the way/ }))
-    await user.type(screen.getByRole('searchbox'), 'zzz')
+    await user.type(screen.getByRole('combobox', { name: 'Search the wall' }), 'zzz')
     expect(await screen.findByText('Nothing on the wall matches “zzz” with this filter.')).toBeTruthy()
   })
 

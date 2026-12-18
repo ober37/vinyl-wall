@@ -1,12 +1,13 @@
 import { memo, useDeferredValue, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Badge } from '@appica/ui-react/badge'
 import { Button, buttonVariants } from '@appica/ui-react/button'
+import { Autocomplete, AutocompleteContent, AutocompleteInput, AutocompleteItem, AutocompleteList } from '@appica/ui-react/autocomplete'
 import { Input } from '@appica/ui-react/input'
 import { Toggle } from '@appica/ui-react/toggle'
 import { ROUND, Tip, TipGroup } from './Tip'
 import { ToggleGroup } from '@appica/ui-react/toggle-group'
-import { FKEYS, FLABEL, listsToSave, shownList, type FKey } from '../model/filter'
-import { allLists, listKey } from '../model/lists'
+import { FKEYS, FLABEL, KLABEL, listsToSave, shownList, suggest, termText, type FKey, type SearchList, type Term } from '../model/filter'
+import { allLists, LIST_MAX, listKey, listName } from '../model/lists'
 import type { Shown } from '../model/share'
 import { hangTag } from '../model/copyOrders'
 import { RECENT_DAYS, recentSighting } from '../model/sightings'
@@ -81,9 +82,16 @@ const SearchIcon = () => (
     <path d="M16 16l4.5 4.5" />
   </svg>
 )
-export const ListIcon = () => (
+// a list; with `search`, a list that updates itself (#253)
+export const ListIcon = ({ search }: { search?: boolean }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="size-3.5 shrink-0">
-    <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
+    <path d={search ? 'M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12M15 15l5 5' : 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01'} />
+  </svg>
+)
+// Save as a list (#253): a list with a +
+const SaveListIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="size-4">
+    <path d="M4 6h12M4 12h12M4 18h7M18 15v6M15 18h6" />
   </svg>
 )
 const ShareIcon = () => (
@@ -172,7 +180,7 @@ const Sleeve = memo(function Sleeve({ id, title, artist, meta, cover, hue, tagTe
   )
 })
 
-export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear, welcome, saved = [], onSaveList, onUnsaveList }: {
+export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear, welcome, saved = [], onSaveList, onUnsaveList, searches = [], onSaveSearch }: {
   records: Rec[]
   title: string
   hang: string
@@ -192,14 +200,33 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
   saved?: string[]
   onSaveList?: (name: string) => void
   onUnsaveList?: (name: string) => void
+  // the lists that update themselves (#253); editors save one from a search with chips
+  searches?: SearchList[]
+  onSaveSearch?: (s: SearchList) => void
 }) {
   const [filter, setFilter] = useWallFilter()
   const [listPick, setListPick] = useListFilter()
-  const wallLists = allLists(records).filter((l) => saved.includes(listKey(l.name)))
+  const listNames = [...allLists(records).map((l) => ({ name: l.name, search: false })), ...searches.map((s) => ({ name: s.name, search: true }))]
+  const wallLists = listNames.filter((l) => saved.includes(listKey(l.name)))
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
   const q = useDeferredValue(query)
+  // the search's chips (#253): what the typed words were picked to mean
+  const [terms, setTerms] = useState<Term[]>([])
+  const [sugOpen, setSugOpen] = useState(false)
+  const sugs = searching ? suggest(records, q, terms) : []
+  const sugKey = (t: Term) => t.k + '|' + t.v
+  // the search as words, for the empty wall's message
+  const sq = [...terms.map(termText), q.trim()].filter(Boolean).join(' + ')
+  // naming a search to keep as a list (#253): the name being typed, or null
+  const [naming, setNaming] = useState<string | null>(null)
+  const taken = naming !== null && listNames.some((l) => listKey(l.name) === listKey(naming))
   const searchBtn = useRef<HTMLButtonElement>(null)
+  // the search box shows its newest chip, and the phone's scrolling row a list chip that's picked (#253)
+  const chipsRow = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    chipsRow.current?.scrollTo?.({ left: chipsRow.current.scrollWidth })
+  }, [terms.length])
   const toSave = onSaveList && searching ? listsToSave(records, q, saved) : []
   // the syncing chip: for this visit only, and off again once nothing is syncing
   const syncingN = records.filter(busy).length
@@ -220,9 +247,9 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
   const sideChip = buttonVariants({
     variant: 'ghost',
     size: 'sm',
-    className: 'bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis gap-1.5 px-2.5! font-mono text-[0.8125rem] ring-1',
+    className: 'bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis shrink-0 gap-1.5 px-2.5! font-mono text-[0.8125rem] whitespace-nowrap ring-1',
   })
-  const { n, on, lists: listsOn, list } = shownList(records, filter, searching ? q : '', only, listPick.filter((x) => saved.includes(listKey(x))))
+  const { n, on, lists: listsOn, list } = shownList(records, filter, searching ? q : '', only, listPick.filter((x) => saved.includes(listKey(x))), searching ? terms : [], searches)
   // what had focus, so focus that the filter takes off the wall lands on a chip rather than the page
   const focused = useRef<Element | null>(null)
   useEffect(() => {
@@ -233,6 +260,9 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
   useEffect(() => {
     if (focused.current && !focused.current.isConnected && document.activeElement === document.body) wallFocus()?.focus()
   })
+  useEffect(() => {
+    document.querySelector('[data-slot="filter-row"] [data-slot="list-chip"][data-pressed]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+  }, [listsOn.join('|')])
   // on phones the first row sits as far below the header as the title sits below the buttons; Cork's pins and Floating's
   // sleeves start lower in their slots than a rail does, so those two lose the header's margin and the rack's top padding
   const lowHang = hang === 'cork' || hang === 'float'
@@ -242,6 +272,8 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
   }, [title])
   const closeSearch = () => {
     setQuery('')
+    setTerms([])
+    setNaming(null)
     setSearching(false)
     searchBtn.current?.focus()
   }
@@ -283,7 +315,7 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                     aria-label="Share your wall"
                     className={ROUND}
                     // out of the wall's records: streaming counts only once its chip is picked (#214)
-                    onClick={() => onShare({ list, total: records.length - (on.includes('str') || listsOn.length || syncOnly || seenOnly || (searching && q.trim()) ? 0 : n.str || 0), filtered: on.length > 0 || listsOn.length > 0 || syncOnly || seenOnly, searched: searching && !!q.trim() })}
+                    onClick={() => onShare({ list, total: records.length - (on.includes('str') || listsOn.length || syncOnly || seenOnly || (searching && (q.trim() || terms.length)) ? 0 : n.str || 0), filtered: on.length > 0 || listsOn.length > 0 || syncOnly || seenOnly, searched: searching && !!(q.trim() || terms.length) })}
                   >
                     <ShareIcon />
                   </Button>
@@ -297,15 +329,19 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
             Settings (just "+" on phones) */}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            {/* centred on the round + beside it (36px on phones, 40 from sm up) */}
-            <div className="on-photo flex flex-wrap items-center gap-1.5 py-0.5 sm:py-1">
+            {/* centred on the round + beside it (36px on phones, 40 from sm up). On phones the counts, the chips after them
+                and the lists share one row that scrolls sideways, fading at its end (#253), so the wall starts higher */}
+            <div
+              data-slot="filter-row"
+              className="on-photo flex items-center gap-1.5 py-0.5 sm:flex-wrap sm:py-1 max-sm:-mx-px max-sm:overflow-x-auto max-sm:px-px max-sm:py-1 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] max-sm:[scrollbar-width:none]"
+            >
               {records.length > 0 && (
                 <ToggleGroup
                   multiple
                   aria-label="Show on the wall"
                   value={on}
                   onValueChange={(v) => setFilter(v as FKey[])}
-                  className="flex-wrap gap-1.5"
+                  className="shrink-0 gap-1.5 sm:flex-wrap"
                 >
                   {/* no counts on the chips (#233): the wall's total after them says how many records show */}
                   {FKEYS.filter((k) => n[k]).map((k) => (
@@ -316,7 +352,7 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                         variant: 'ghost',
                         size: 'sm',
                         // every chip has its outline, so the row has one left edge; a chip that's on gets a stronger one
-                        className: 'bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis gap-1.5 px-2.5! font-mono text-[0.8125rem] ring-1',
+                        className: 'bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis shrink-0 gap-1.5 px-2.5! font-mono text-[0.8125rem] whitespace-nowrap ring-1',
                       })}
                     >
                       {CHIP_TONE[k] && <i aria-hidden="true" className={`ring-border size-2.5 rounded-(--radius-4xs) ring-1 ${CHIP_TONE[k]}`} />}
@@ -355,6 +391,68 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
                   {list.length} record{list.length === 1 ? '' : 's'}
                 </span>
               )}
+              {/* the lists (#215): each shows every record on it, whatever its status. From sm up they start a row of their
+                  own under the other chips and wrap onto more rows as they fill it; on phones they follow the count in the
+                  one scrolling row (#253). A long name ends in "…" */}
+              {wallLists.length > 0 && <span aria-hidden="true" className="basis-full max-sm:hidden" />}
+              {wallLists.length > 0 && (
+                <ToggleGroup
+                  multiple
+                  aria-label="Lists"
+                  value={listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x)}
+                  onValueChange={(v) => setListPick(v as string[])}
+                  className="shrink-0 gap-1.5 sm:flex-wrap max-sm:gap-1"
+                >
+                  {/* on phones (#224) one icon says "lists" for the row, and the chips are shorter, tighter and smaller, so
+                      about three times as many fit; the tap area reaches above and below the chip */}
+                  <span data-slot="lists-icon" className="text-ink-2 inline-flex px-0.5 sm:hidden">
+                    <ListIcon />
+                  </span>
+                  {wallLists.map((l) => {
+                    const chip = (
+                      <Toggle
+                        key={l.name}
+                        value={l.name}
+                        data-slot="list-chip"
+                        className={
+                          sideChip +
+                          ' relative max-w-full max-sm:h-7 max-sm:gap-1 max-sm:px-2! max-sm:font-sans max-sm:text-xs! max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1' +
+                          (onUnsaveList ? ' rounded-e-none bg-transparent pe-1! ring-0' : '')
+                        }
+                      >
+                        <span className="inline-flex max-sm:hidden">
+                          <ListIcon search={l.search} />
+                        </span>
+                        <span className="max-w-40 truncate max-sm:max-w-28">{l.name}</span>
+                      </Toggle>
+                    )
+                    // editors take a saved list off the wall with its × (#230): the list and its records stay, and search
+                    // can save it again. The chip's outline goes round both, and the × reaches above and below it to tap
+                    return !onUnsaveList ? (
+                      chip
+                    ) : (
+                      <span
+                        key={l.name}
+                        className="bg-wall/70 ring-border has-data-pressed:ring-border-emphasis inline-flex max-w-full min-w-0 shrink-0 items-stretch rounded-sm ring-1"
+                      >
+                        {chip}
+                        <button
+                          type="button"
+                          aria-label={`Take ${l.name} off the wall`}
+                          onClick={() => onUnsaveList(l.name)}
+                          className="text-ink-2 hover:text-ink relative inline-flex w-6 shrink-0 items-center justify-center rounded-e-sm after:absolute after:inset-x-0 after:-inset-y-1"
+                        >
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="size-3">
+                            <path d="M6 6l12 12M18 6L6 18" />
+                          </svg>
+                        </button>
+                      </span>
+                    )
+                  })}
+                </ToggleGroup>
+              )}
+              {/* room past the last chip on phones, so it clears the fade (a scrolling row drops end padding) */}
+              <span aria-hidden="true" className="w-4 shrink-0 sm:hidden" />
             </div>
           </div>
           {onAdd && (
@@ -370,84 +468,118 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
             </Tip>
           )}
         </div>
-        {/* the lists (#215): each shows every record on it, whatever its status. They start a row of their own under the
-            other chips and wrap onto more rows as they fill it; a long name ends in "…". They and the search span the
-            header's width, under the + too, so on phones the list chips get the whole row (#230); their margins undo the
-            header's gap, so the rows sit as they did inside the chips' column */}
-        {wallLists.length > 0 && (
-          <div className="on-photo -mt-1.5 max-sm:-mt-2">
-            <ToggleGroup
-              multiple
-              aria-label="Lists"
-              value={listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x)}
-              onValueChange={(v) => setListPick(v as string[])}
-              className="w-full flex-wrap gap-1.5 max-sm:gap-1"
+        {searching && (
+          // the search's chips sit inside the box before what's typed, scrolling sideways once they fill their part of it, and
+          // Save as a list is an icon at its end (#253)
+          <div role="search" id="wall-search" className="mt-1 max-w-xl">
+            {/* what the typed words could mean, as they're typed: a pick becomes a chip, and Enter or nothing picked
+                searches the words as typed */}
+            <Autocomplete
+              items={sugs.map(sugKey)}
+              filteredItems={sugs.map(sugKey)}
+              value={query}
+              onValueChange={(v) => {
+                const t = sugs.find((x) => sugKey(x) === v)
+                if (!t) return setQuery(v)
+                setTerms([...terms, { k: t.k, v: t.v }])
+                setQuery('')
+              }}
+              open={sugOpen && sugs.length > 0}
+              onOpenChange={setSugOpen}
             >
-              {/* on phones (#224) one icon says "lists" for the row, and the chips are shorter, tighter and smaller, so
-                  about three times as many fit; the tap area reaches above and below the chip */}
-              <span data-slot="lists-icon" className="text-ink-2 inline-flex px-0.5 sm:hidden">
-                <ListIcon />
-              </span>
-              {wallLists.map((l) => {
-                const chip = (
-                  <Toggle
-                    key={l.name}
-                    value={l.name}
-                    data-slot="list-chip"
-                    className={
-                      sideChip +
-                      ' relative max-w-full max-sm:h-7 max-sm:gap-1 max-sm:px-2! max-sm:font-sans max-sm:text-xs! max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1' +
-                      (onUnsaveList ? ' rounded-e-none bg-transparent pe-1! ring-0' : '')
-                    }
-                  >
-                    <span className="inline-flex max-sm:hidden">
-                      <ListIcon />
-                    </span>
-                    <span className="max-w-40 truncate max-sm:max-w-28">{l.name}</span>
-                  </Toggle>
-                )
-                // editors take a saved list off the wall with its × (#230): the list and its records stay, and search
-                // can save it again. The chip's outline goes round both, and the × reaches above and below it to tap
-                return !onUnsaveList ? (
-                  chip
-                ) : (
-                  <span
-                    key={l.name}
-                    className="bg-wall/70 ring-border has-data-pressed:ring-border-emphasis inline-flex max-w-full min-w-0 items-stretch rounded-sm ring-1"
-                  >
-                    {chip}
-                    <button
-                      type="button"
-                      aria-label={`Take ${l.name} off the wall`}
-                      onClick={() => onUnsaveList(l.name)}
-                      className="text-ink-2 hover:text-ink relative inline-flex w-6 shrink-0 items-center justify-center rounded-e-sm after:absolute after:inset-x-0 after:-inset-y-1"
-                    >
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="size-3">
-                        <path d="M6 6l12 12M18 6L6 18" />
-                      </svg>
-                    </button>
-                  </span>
-                )
-              })}
-            </ToggleGroup>
+              <AutocompleteInput
+                aria-label="Search the wall"
+                placeholder={terms.length ? 'And…' : 'Artist, producer, song, genre, year…'}
+                autoFocus
+                enterKeyHint="search"
+                onKeyDown={(e) => {
+                  // Escape closes the suggestions first, then the search; Backspace in an empty box takes the last chip off
+                  if (e.key === 'Escape' && !(sugOpen && sugs.length)) closeSearch()
+                  if (e.key === 'Backspace' && !query && terms.length) setTerms(terms.slice(0, -1))
+                }}
+                className="w-full"
+                startSlot={
+                  terms.length > 0 && (
+                    <div ref={chipsRow} className="flex max-w-52 gap-1 overflow-x-auto [scrollbar-width:none] sm:max-w-96">
+                      {terms.map((t, i) => (
+                        <span key={sugKey(t)} data-slot="search-chip" className="bg-background-muted text-foreground inline-flex h-7 shrink-0 items-center gap-0.5 rounded-sm ps-2 text-xs">
+                          <span className="max-w-28 truncate sm:max-w-40">{termText(t)}</span>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${termText(t)}`}
+                            onClick={() => setTerms(terms.filter((_, j) => j !== i))}
+                            className="text-foreground-muted hover:text-foreground inline-flex h-full w-6 items-center justify-center"
+                          >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" className="size-3">
+                              <path d="M6 6l12 12M18 6L6 18" />
+                            </svg>
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )
+                }
+                endSlot={
+                  onSaveSearch &&
+                  terms.length > 0 &&
+                  naming === null && (
+                    <Tip label="Save as a list" narrow>
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label="Save as a list"
+                        className="relative -me-1 after:absolute after:-inset-1.5"
+                        onClick={() => setNaming(listName(terms.map(termText).join(' · ')))}
+                      >
+                        <SaveListIcon />
+                      </Button>
+                    </Tip>
+                  )
+                }
+              />
+              <AutocompleteContent>
+                <AutocompleteList>
+                  {(key: string) => {
+                    const t = sugs.find((x) => sugKey(x) === key)!
+                    return (
+                      <AutocompleteItem key={key} value={key} className="gap-2">
+                        <span className="text-foreground-muted shrink-0">{KLABEL[t.k]}</span>
+                        <span className="min-w-0 flex-1 truncate">{t.v}</span>
+                      </AutocompleteItem>
+                    )
+                  }}
+                </AutocompleteList>
+              </AutocompleteContent>
+            </Autocomplete>
           </div>
         )}
-        {searching && (
-          <div role="search" id="wall-search" className="flex max-w-md items-center gap-2 sm:mt-1">
-            <Input
-              type="search"
-              aria-label="Search the wall"
-              placeholder="Title, artist, label or year"
-              autoFocus
-              autoComplete="off"
-              enterKeyHint="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Escape' && closeSearch()}
-              // Escape or the search button close it (and clear it), so not the browser's own × as well
-              className="flex-1 [&::-webkit-search-cancel-button]:appearance-none"
-            />
-          </div>
+        {/* a search with chips kept as a list that updates itself (#253), editors only: its name, once the box's icon is tapped */}
+        {searching && onSaveSearch && terms.length > 0 && naming !== null && (
+          <form
+            data-slot="save-search"
+            className="text-ink-2 flex w-full max-w-md flex-wrap items-center gap-2 text-sm"
+            onSubmit={(e) => {
+              e.preventDefault()
+              const name = listName(naming)
+              if (!name || taken) return
+              onSaveSearch({ name, terms, text: q.trim() })
+              closeSearch()
+              setListPick([name])
+            }}
+          >
+            <Input aria-label="List name" autoFocus maxLength={LIST_MAX} value={naming} onChange={(e) => setNaming(e.target.value)} className="min-w-0 flex-1 basis-40" />
+            <Button type="submit" size="sm" disabled={!listName(naming) || taken}>
+              Save
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setNaming(null)}>
+              Cancel
+            </Button>
+            {taken && (
+              <span role="status" className="basis-full">
+                There's a list with that name.
+              </span>
+            )}
+          </form>
         )}
         {/* a list the search names can be pinned to the wall as a chip (#230), editors only */}
         {searching && onSaveList && toSave.length > 0 && (
@@ -472,15 +604,15 @@ export function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools
         <div className="on-photo text-ink-2 flex flex-wrap items-center gap-3 text-sm">
           <span>
             {seenOnly && !syncOnly
-              ? q.trim() && searching
-                ? `Nothing seen lately matches “${q}”${on.length ? ' with this filter' : ''}.`
+              ? searching && sq
+                ? `Nothing seen lately matches “${sq}”${on.length ? ' with this filter' : ''}.`
                 : 'Nothing seen lately with this filter.'
               : syncOnly
-              ? q.trim() && searching
-                ? `Nothing syncing matches “${q}”${on.length ? ' with this filter' : ''}.`
+              ? searching && sq
+                ? `Nothing syncing matches “${sq}”${on.length ? ' with this filter' : ''}.`
                 : 'Nothing syncing with this filter.'
-              : searching && q.trim()
-              ? `Nothing on the wall matches “${q}”${on.length || listsOn.length ? ' with this filter' : ''}.`
+              : searching && sq
+              ? `Nothing on the wall matches “${sq}”${on.length || listsOn.length ? ' with this filter' : ''}.`
               : listsOn.length
               ? // a list picked with counts none of its records have (#215)
                 `Nothing on ${listsOn.length > 1 ? 'these lists' : 'this list'} with this filter.`

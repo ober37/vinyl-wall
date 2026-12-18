@@ -17,6 +17,7 @@ import { coverPatch, enrichPatch, removeCoverPatch } from '../model/create'
 import { coverUrl, hueOf, kindOf, KIND_LABEL, type Kind, type Rec } from '../model/record'
 import { pickable } from '../model/copies'
 import { listsOf } from '../model/lists'
+import { searchListsFor, searchListsOf } from '../model/filter'
 import { movePatch } from '../model/status'
 import { cancelPatch, ordersOf } from '../model/copyOrders'
 import { SYNC_FAILED, syncProblem } from '../model/discogs'
@@ -293,12 +294,13 @@ export function RecordSheet({ id, onClose, onBack, onDiscogs }: { id: string | n
                 {/* what it's earned, owned records in view only, on a row of its own so phones don't crowd the one above */}
                 {k === 'own' && !editing && <Badges r={r} records={records} />}
                 {/* the lists it's on (#215), in view; Edit changes them */}
-                {!editing && listsOf(r).length > 0 && (
+                {/* and the lists that update themselves it matches (#253), with their own icon: its Edit can't change those */}
+                {!editing && listsOf(r).length + searchListsFor(r, searchListsOf(settings)).length > 0 && (
                   <ul aria-label="On these lists" className="mt-1 flex flex-wrap gap-1.5">
-                    {listsOf(r).map((x) => (
+                    {[...listsOf(r), ...searchListsFor(r, searchListsOf(settings))].map((x, i) => (
                       <li key={x}>
                         <Badge size="sm" variant="outline" className="max-w-full gap-1">
-                          <ListIcon />
+                          <ListIcon search={i >= listsOf(r).length} />
                           <span className="truncate">{x}</span>
                         </Badge>
                       </li>

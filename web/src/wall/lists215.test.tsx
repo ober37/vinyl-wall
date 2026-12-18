@@ -37,16 +37,19 @@ describe('lists', () => {
     expect(localStorage.getItem('rw.lists')).toBe(JSON.stringify([L]))
   })
 
-  it('the lists start a row of their own after the other chips, and wrap rather than scroll (#216)', async () => {
+  // #253: on phones they follow the other chips in one row that scrolls sideways, so the wall starts higher; from sm up they
+  // still start a row of their own (#216) and wrap
+  it('the lists start a row of their own from sm up and wrap; on phones they share the one scrolling row (#216, #253)', async () => {
     setup()
     await screen.findAllByTestId('sleeve')
     const lists = screen.getByRole('group', { name: 'Lists' })
-    // its own row under the other chips and the +, the header's full width (#230)
-    expect(lists.closest('header')!.contains(lists)).toBe(true)
-    expect(lists.closest('.flex-1')).toBeNull()
-    expect(lists.className).toMatch(/(^| )w-full( |$)/)
-    expect(lists.className).toMatch(/(^| )flex-wrap( |$)/)
-    expect(lists.className).not.toMatch(/overflow-x|nowrap/)
+    const row = lists.closest('[data-slot="filter-row"]')!
+    expect(row.contains(screen.getByRole('group', { name: 'Show on the wall' }))).toBe(true)
+    expect(row.className).toMatch(/(^| )sm:flex-wrap( |$)/)
+    expect(row.className).toMatch(/(^| )max-sm:overflow-x-auto( |$)/)
+    expect(lists.className).toMatch(/(^| )sm:flex-wrap( |$)/)
+    // what starts their own row from sm up
+    expect(lists.previousElementSibling!.className).toMatch(/basis-full max-sm:hidden/)
   })
 
   it('on phones the list chips are compact, with one icon for the row instead of one per chip (#224)', async () => {
@@ -69,7 +72,8 @@ describe('lists', () => {
     await screen.findAllByTestId('sleeve')
     expect(screen.queryByRole('group', { name: 'Lists' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Search the wall' }))
-    await user.type(screen.getByRole('searchbox', { name: 'Search the wall' }), 'aoty')
+    await user.type(screen.getByRole('combobox', { name: 'Search the wall' }), 'aoty')
+    await user.keyboard('{Escape}') // closes the suggestions (#253)
     await user.click(await screen.findByRole('button', { name: 'Pin ' + L }))
     await waitFor(() => expect(fake.store.settings.site.savedLists).toEqual([L.toLowerCase()]))
     expect(within(screen.getByRole('group', { name: 'Lists' })).getByRole('button', { name: L })).toBeTruthy()
@@ -85,7 +89,7 @@ describe('lists', () => {
     expect(screen.queryByRole('group', { name: 'Lists' })).toBeNull()
     expect(fake.records.r1.lists).toEqual([L])
     await user.click(screen.getByRole('button', { name: 'Search the wall' }))
-    await user.type(screen.getByRole('searchbox', { name: 'Search the wall' }), 'aoty26')
+    await user.type(screen.getByRole('combobox', { name: 'Search the wall' }), 'aoty26')
     await waitFor(() => expect(sleeves()).toEqual(['r1', 'r5', 'r6', 'st']))
   })
 
@@ -95,7 +99,7 @@ describe('lists', () => {
     expect(screen.getByRole('group', { name: 'Lists' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /off the wall/ })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Search the wall' }))
-    await user.type(screen.getByRole('searchbox', { name: 'Search the wall' }), 'aoty')
+    await user.type(screen.getByRole('combobox', { name: 'Search the wall' }), 'aoty')
     expect(screen.queryByRole('button', { name: /^Pin / })).toBeNull()
   })
 

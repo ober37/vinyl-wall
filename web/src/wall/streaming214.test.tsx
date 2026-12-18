@@ -55,7 +55,7 @@ describe('streaming', () => {
     const { user } = setup()
     await screen.findAllByTestId('sleeve')
     await user.click(screen.getByRole('button', { name: 'Search the wall' }))
-    await user.type(screen.getByRole('searchbox', { name: 'Search the wall' }), 'blonde')
+    await user.type(screen.getByRole('combobox', { name: 'Search the wall' }), 'blonde')
     await waitFor(() => expect(sleeves()).toEqual(['st']))
   })
 

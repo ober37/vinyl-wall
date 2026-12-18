@@ -65,9 +65,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@appica/ui-react/tabs"
 import { createPortal } from "react-dom";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@appica/ui-react/collapsible";
 import { Slider } from "@appica/ui-react/slider";
+import { Autocomplete, AutocompleteContent, AutocompleteInput, AutocompleteItem, AutocompleteList } from "@appica/ui-react/autocomplete";
 import { Form } from "@appica/ui-react/form";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@appica/ui-react/accordion";
-import { Autocomplete, AutocompleteContent, AutocompleteInput, AutocompleteItem, AutocompleteList } from "@appica/ui-react/autocomplete";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@appica/ui-react/dropdown-menu";
 import { CheckboxGroup } from "@appica/ui-react/checkbox-group";
 import { ToastProvider, Toaster, useToastManager } from "@appica/ui-react/toast";
@@ -1030,7 +1030,7 @@ function gotPatch(r, ci, det) {
 	};
 }
 // src/model/shops.ts
-var KINDS = [
+var KINDS$1 = [
 	["local", "Local"],
 	["online", "Online"],
 	["market", "Marketplace"]
@@ -1087,7 +1087,7 @@ var text$1 = (v, n) => typeof v === "string" ? v.trim().slice(0, n) : "";
 function shopsOf(settings) {
 	if (!Array.isArray(settings.shops)) return DEFAULT_SHOPS;
 	return settings.shops.filter((s) => !!s && typeof s === "object" && !!text$1(s.name, 80)).map((s, i) => {
-		const kind = KINDS.some(([k]) => k === s.kind) ? s.kind : "online";
+		const kind = KINDS$1.some(([k]) => k === s.kind) ? s.kind : "online";
 		const shop = {
 			id: text$1(s.id, 40) || "s" + i,
 			name: text$1(s.name, 80),
@@ -3419,6 +3419,181 @@ function savedLists(settings) {
 var saveList = (saved, name) => saved.includes(listKey(name)) ? saved : [...saved, listKey(name)];
 var unsaveList = (saved, name) => saved.filter((x) => x !== listKey(name));
 var renameSaved = (saved, from, to) => saved.includes(listKey(from)) ? saveList(unsaveList(saved, from), to) : saved;
+// src/model/filter.ts
+var FKEYS = [
+	"own",
+	"ord",
+	"p1",
+	"p2",
+	"p3",
+	"str"
+];
+var FLABEL = {
+	own: "owned",
+	ord: "on the way",
+	p1: "top want",
+	p2: "want",
+	p3: "someday",
+	str: "streaming"
+};
+function fkey(r) {
+	const k = kindOf$1(r);
+	return k === "ordered" ? "ord" : k === "wish" ? r.priority == 1 ? "p1" : r.priority == 3 ? "p3" : "p2" : k === "stream" ? "str" : "own";
+}
+var fold = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+var words$1 = (q) => fold(q).split(/\s+/).filter(Boolean);
+var matches = (r, w) => {
+	const own = kindOf$1(r) === "own" ? [r.catalog, ...moreOwned(r).flatMap((c) => [c.label, c.catalog])] : [];
+	const ab = about(r);
+	const hay = fold([
+		r.title,
+		r.artist,
+		r.label,
+		r.year,
+		...own,
+		...listsOf(r),
+		...arr(ab.producers),
+		...arr(ab.genres),
+		ab.recorded,
+		...recordTracks(r).map((t) => t.title)
+	].join(" "));
+	return w.every((x) => hay.includes(x));
+};
+var KINDS = [
+	"title",
+	"artist",
+	"producer",
+	"song",
+	"genre",
+	"label",
+	"decade",
+	"year",
+	"recorded",
+	"shop",
+	"list"
+];
+var KLABEL = {
+	title: "Title",
+	artist: "Artist",
+	producer: "Produced by",
+	song: "Song",
+	genre: "Genre",
+	label: "Label",
+	decade: "Decade",
+	year: "Year",
+	recorded: "Recorded at",
+	shop: "Bought at",
+	list: "List"
+};
+var termText = (t) => t.k === "decade" || t.k === "year" ? t.v : `${KLABEL[t.k]} ${t.k === "title" || t.k === "song" || t.k === "recorded" ? `“${t.v}”` : t.v}`;
+var about = (r) => !r.aboutBlocked && r.about || {};
+var arr = (a) => Array.isArray(a) ? a.filter((x) => typeof x === "string" && x.trim()) : [];
+var yearOf = (r) => String(r.year || about(r).released || "").match(/^\d{4}/)?.[0] || "";
+function values(r, k) {
+	const ab = about(r);
+	const own = kindOf$1(r) === "own" ? [r, ...moreOwned(r)] : [];
+	const y = yearOf(r);
+	return {
+		title: () => [r.title],
+		artist: () => [r.artist],
+		producer: () => arr(ab.producers),
+		song: () => recordTracks(r).map((t) => t.title),
+		genre: () => arr(ab.genres),
+		label: () => [
+			ab.label,
+			r.label,
+			...moreOwned(r).map((c) => c.label)
+		],
+		decade: () => [y && y.slice(0, 3) + "0s"],
+		year: () => [y],
+		recorded: () => [ab.recorded],
+		shop: () => own.map((c) => c.shop),
+		list: () => listsOf(r)
+	}[k]().map((x) => String(x ?? "").trim()).filter(Boolean);
+}
+var termOk = (r, t) => values(r, t.k).some((x) => t.k === "recorded" ? fold(x).includes(fold(t.v)) : fold(x) === fold(t.v));
+var matchTerms = (r, terms) => KINDS.every((k) => !terms.some((t) => t.k === k) || terms.some((t) => t.k === k && termOk(r, t)));
+function fit(value, q) {
+	const v = fold(value);
+	return v === q ? 0 : v.startsWith(q) ? 1 : (" " + v.replace(/[^a-z0-9]+/g, " ")).includes(" " + q.replace(/[^a-z0-9]+/g, " ").trim()) ? 2 : v.includes(q) ? 3 : -1;
+}
+function suggest(records, query, terms = [], max = 6) {
+	const q = fold(query.trim());
+	if (q.length < 2) return [];
+	const m = /* @__PURE__ */ new Map();
+	for (const r of records) {
+		if (r.deleted || !matchTerms(r, terms)) continue;
+		const seen = /* @__PURE__ */ new Set();
+		for (const k of KINDS) for (const v of values(r, k)) {
+			const t = k === "recorded" ? q.length > 2 && fold(v).includes(q) ? {
+				k,
+				v: query.trim()
+			} : null : {
+				k,
+				v
+			};
+			const s = !t ? -1 : k === "recorded" ? 2 : k === "year" && !/^\d{4}$/.test(q) ? -1 : k === "decade" ? Math.max(fit(v, q), fit(v.slice(2), q) > -1 || /^\d{4}$/.test(q) && v.startsWith(q.slice(0, 3)) ? 1 : -1) : fit(v, q);
+			const key = t && k + "|" + fold(t.v);
+			if (s < 0 || !t || seen.has(key) || terms.some((x) => x.k === k && fold(x.v) === fold(t.v))) continue;
+			seen.add(key);
+			const e = m.get(key);
+			if (e) e.n++;
+			else m.set(key, {
+				...t,
+				n: 1,
+				s
+			});
+		}
+	}
+	return [...m.values()].sort((a, b) => a.s - b.s || b.n - a.n || KINDS.indexOf(a.k) - KINDS.indexOf(b.k)).slice(0, max).map(({ k, v, n }) => ({
+		k,
+		v,
+		n
+	}));
+}
+function searchListsOf(settings) {
+	const v = settings.searchLists;
+	const out = [];
+	for (const x of Array.isArray(v) ? v : []) {
+		const o = x && typeof x === "object" ? x : {};
+		const terms = (Array.isArray(o.terms) ? o.terms : []).filter((t) => !!t && KINDS.includes(t.k) && typeof t.v === "string" && !!t.v.trim());
+		const name = listName(o.name);
+		if (name && (terms.length || typeof o.text === "string") && !out.some((s) => listKey(s.name) === listKey(name))) out.push({
+			name,
+			terms,
+			text: typeof o.text === "string" ? o.text : ""
+		});
+	}
+	return out;
+}
+var inSearchList = (r, s) => !r.deleted && matchTerms(r, s.terms) && (!words$1(s.text).length || matches(r, words$1(s.text)));
+var searchListsFor = (r, all) => all.filter((s) => inSearchList(r, s)).map((s) => s.name);
+function countByKey(list) {
+	const n = {};
+	for (const r of list) n[fkey(r)] = (n[fkey(r)] || 0) + 1;
+	return n;
+}
+function shownList(records, filter, query, only, lists = [], terms = [], searches = []) {
+	const all = wallOrder(records);
+	const n = countByKey(all);
+	const on = FKEYS.filter((k) => filter.includes(k) && n[k]);
+	const w = words$1(query);
+	const sl = (x) => searches.find((s) => listKey(s.name) === listKey(x));
+	const inL = (r, x) => onList(r, x) || !!sl(x) && inSearchList(r, sl(x));
+	const L = lists.filter((x) => all.some((r) => inL(r, x)));
+	const listed = (r) => !L.length || L.some((x) => inL(r, x));
+	const searched = w.length > 0 || terms.length > 0;
+	return {
+		n,
+		on,
+		lists: L,
+		list: all.filter((r) => (on.length ? on.includes(fkey(r)) : L.length > 0 || searched || !!only || fkey(r) !== "str") && listed(r) && (!only || only(r)) && (!w.length || matches(r, w)) && matchTerms(r, terms))
+	};
+}
+function listsToSave(records, query, saved) {
+	const t = fold(query.trim());
+	return t ? allLists(records).filter((l) => !saved.includes(listKey(l.name)) && fold(l.name).includes(t)).slice(0, 3) : [];
+}
 // src/version.ts
 var APP_VERSION = "1.2.0";
 // src/model/image.ts
@@ -4252,64 +4427,6 @@ function Chevron({ className = "size-4" }) {
 		children: /* @__PURE__ */ jsx("path", { d: "M6 9l6 6 6-6" })
 	});
 }
-// src/model/filter.ts
-var FKEYS = [
-	"own",
-	"ord",
-	"p1",
-	"p2",
-	"p3",
-	"str"
-];
-var FLABEL = {
-	own: "owned",
-	ord: "on the way",
-	p1: "top want",
-	p2: "want",
-	p3: "someday",
-	str: "streaming"
-};
-function fkey(r) {
-	const k = kindOf$1(r);
-	return k === "ordered" ? "ord" : k === "wish" ? r.priority == 1 ? "p1" : r.priority == 3 ? "p3" : "p2" : k === "stream" ? "str" : "own";
-}
-var fold = (t) => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-var words$1 = (q) => fold(q).split(/\s+/).filter(Boolean);
-var matches = (r, w) => {
-	const own = kindOf$1(r) === "own" ? [r.catalog, ...moreOwned(r).flatMap((c) => [c.label, c.catalog])] : [];
-	const hay = fold([
-		r.title,
-		r.artist,
-		r.label,
-		r.year,
-		...own,
-		...listsOf(r)
-	].join(" "));
-	return w.every((x) => hay.includes(x));
-};
-function countByKey(list) {
-	const n = {};
-	for (const r of list) n[fkey(r)] = (n[fkey(r)] || 0) + 1;
-	return n;
-}
-function shownList(records, filter, query, only, lists = []) {
-	const all = wallOrder(records);
-	const n = countByKey(all);
-	const on = FKEYS.filter((k) => filter.includes(k) && n[k]);
-	const w = words$1(query);
-	const L = lists.filter((x) => all.some((r) => onList(r, x)));
-	const listed = (r) => !L.length || L.some((x) => onList(r, x));
-	return {
-		n,
-		on,
-		lists: L,
-		list: all.filter((r) => (on.length ? on.includes(fkey(r)) : L.length > 0 || w.length > 0 || !!only || fkey(r) !== "str") && listed(r) && (!only || only(r)) && (!w.length || matches(r, w)))
-	};
-}
-function listsToSave(records, query, saved) {
-	const t = fold(query.trim());
-	return t ? allLists(records).filter((l) => !saved.includes(listKey(l.name)) && fold(l.name).includes(t)).slice(0, 3) : [];
-}
 // src/model/status.ts
 function movePatch(r, to, det, ci) {
 	const from = kindOf$1(r);
@@ -4818,7 +4935,7 @@ var SearchIcon = () => /* @__PURE__ */ jsxs("svg", {
 		r: "6.5"
 	}), /* @__PURE__ */ jsx("path", { d: "M16 16l4.5 4.5" })]
 });
-var ListIcon = () => /* @__PURE__ */ jsx("svg", {
+var ListIcon = ({ search }) => /* @__PURE__ */ jsx("svg", {
 	viewBox: "0 0 24 24",
 	fill: "none",
 	stroke: "currentColor",
@@ -4826,7 +4943,17 @@ var ListIcon = () => /* @__PURE__ */ jsx("svg", {
 	strokeLinecap: "round",
 	"aria-hidden": "true",
 	className: "size-3.5 shrink-0",
-	children: /* @__PURE__ */ jsx("path", { d: "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" })
+	children: /* @__PURE__ */ jsx("path", { d: search ? "M10.5 4.5a6 6 0 1 0 0 12a6 6 0 1 0 0-12M15 15l5 5" : "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" })
+});
+var SaveListIcon = () => /* @__PURE__ */ jsx("svg", {
+	viewBox: "0 0 24 24",
+	fill: "none",
+	stroke: "currentColor",
+	strokeWidth: "2",
+	strokeLinecap: "round",
+	"aria-hidden": "true",
+	className: "size-4",
+	children: /* @__PURE__ */ jsx("path", { d: "M4 6h12M4 12h12M4 18h7M18 15v6M15 18h6" })
 });
 var ShareIcon = () => /* @__PURE__ */ jsxs("svg", {
 	viewBox: "0 0 24 24",
@@ -4935,14 +5062,32 @@ var Sleeve = memo(function Sleeve({ id, title, artist, meta, cover, hue, tagText
 		})
 	});
 });
-function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear, welcome, saved = [], onSaveList, onUnsaveList }) {
+function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear, welcome, saved = [], onSaveList, onUnsaveList, searches = [], onSaveSearch }) {
 	const [filter, setFilter] = useWallFilter();
 	const [listPick, setListPick] = useListFilter();
-	const wallLists = allLists(records).filter((l) => saved.includes(listKey(l.name)));
+	const listNames = [...allLists(records).map((l) => ({
+		name: l.name,
+		search: false
+	})), ...searches.map((s) => ({
+		name: s.name,
+		search: true
+	}))];
+	const wallLists = listNames.filter((l) => saved.includes(listKey(l.name)));
 	const [searching, setSearching] = useState(false);
 	const [query, setQuery] = useState("");
 	const q = useDeferredValue(query);
+	const [terms, setTerms] = useState([]);
+	const [sugOpen, setSugOpen] = useState(false);
+	const sugs = searching ? suggest(records, q, terms) : [];
+	const sugKey = (t) => t.k + "|" + t.v;
+	const sq = [...terms.map(termText), q.trim()].filter(Boolean).join(" + ");
+	const [naming, setNaming] = useState(null);
+	const taken = naming !== null && listNames.some((l) => listKey(l.name) === listKey(naming));
 	const searchBtn = useRef(null);
+	const chipsRow = useRef(null);
+	useEffect(() => {
+		chipsRow.current?.scrollTo?.({ left: chipsRow.current.scrollWidth });
+	}, [terms.length]);
 	const toSave = onSaveList && searching ? listsToSave(records, q, saved) : [];
 	const syncingN = records.filter(busy).length;
 	const [syncPick, setSyncPick] = useState(false);
@@ -4960,9 +5105,9 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 	const sideChip = buttonVariants({
 		variant: "ghost",
 		size: "sm",
-		className: "bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis gap-1.5 px-2.5! font-mono text-[0.8125rem] ring-1"
+		className: "bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis shrink-0 gap-1.5 px-2.5! font-mono text-[0.8125rem] whitespace-nowrap ring-1"
 	});
-	const { n, on, lists: listsOn, list } = shownList(records, filter, searching ? q : "", only, listPick.filter((x) => saved.includes(listKey(x))));
+	const { n, on, lists: listsOn, list } = shownList(records, filter, searching ? q : "", only, listPick.filter((x) => saved.includes(listKey(x))), searching ? terms : [], searches);
 	const focused = useRef(null);
 	useEffect(() => {
 		const track = (e) => focused.current = e.target;
@@ -4972,12 +5117,20 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 	useEffect(() => {
 		if (focused.current && !focused.current.isConnected && document.activeElement === document.body) wallFocus()?.focus();
 	});
+	useEffect(() => {
+		document.querySelector("[data-slot=\"filter-row\"] [data-slot=\"list-chip\"][data-pressed]")?.scrollIntoView?.({
+			block: "nearest",
+			inline: "center"
+		});
+	}, [listsOn.join("|")]);
 	const lowHang = hang === "cork" || hang === "float";
 	useEffect(() => {
 		document.title = title;
 	}, [title]);
 	const closeSearch = () => {
 		setQuery("");
+		setTerms([]);
+		setNaming(null);
 		setSearching(false);
 		searchBtn.current?.focus();
 	};
@@ -5016,9 +5169,9 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 								className: "bg-wall/70 rounded-full before:rounded-full before:bg-transparent",
 								onClick: () => onShare({
 									list,
-									total: records.length - (on.includes("str") || listsOn.length || syncOnly || seenOnly || searching && q.trim() ? 0 : n.str || 0),
+									total: records.length - (on.includes("str") || listsOn.length || syncOnly || seenOnly || searching && (q.trim() || terms.length) ? 0 : n.str || 0),
 									filtered: on.length > 0 || listsOn.length > 0 || syncOnly || seenOnly,
-									searched: searching && !!q.trim()
+									searched: searching && !!(q.trim() || terms.length)
 								}),
 								children: /* @__PURE__ */ jsx(ShareIcon, {})
 							})
@@ -5032,20 +5185,21 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 				children: [/* @__PURE__ */ jsx("div", {
 					className: "min-w-0 flex-1",
 					children: /* @__PURE__ */ jsxs("div", {
-						className: "on-photo flex flex-wrap items-center gap-1.5 py-0.5 sm:py-1",
+						"data-slot": "filter-row",
+						className: "on-photo flex items-center gap-1.5 py-0.5 sm:flex-wrap sm:py-1 max-sm:-mx-px max-sm:overflow-x-auto max-sm:px-px max-sm:py-1 max-sm:[mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] max-sm:[scrollbar-width:none]",
 						children: [
 							records.length > 0 && /* @__PURE__ */ jsx(ToggleGroup, {
 								multiple: true,
 								"aria-label": "Show on the wall",
 								value: on,
 								onValueChange: (v) => setFilter(v),
-								className: "flex-wrap gap-1.5",
+								className: "shrink-0 gap-1.5 sm:flex-wrap",
 								children: FKEYS.filter((k) => n[k]).map((k) => /* @__PURE__ */ jsxs(Toggle, {
 									value: k,
 									className: buttonVariants({
 										variant: "ghost",
 										size: "sm",
-										className: "bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis gap-1.5 px-2.5! font-mono text-[0.8125rem] ring-1"
+										className: "bg-wall/70 text-ink-2 data-pressed:text-ink ring-border data-pressed:ring-border-emphasis shrink-0 gap-1.5 px-2.5! font-mono text-[0.8125rem] whitespace-nowrap ring-1"
 									}),
 									children: [CHIP_TONE[k] && /* @__PURE__ */ jsx("i", {
 										"aria-hidden": "true",
@@ -5083,6 +5237,58 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 									" record",
 									list.length === 1 ? "" : "s"
 								]
+							}),
+							wallLists.length > 0 && /* @__PURE__ */ jsx("span", {
+								"aria-hidden": "true",
+								className: "basis-full max-sm:hidden"
+							}),
+							wallLists.length > 0 && /* @__PURE__ */ jsxs(ToggleGroup, {
+								multiple: true,
+								"aria-label": "Lists",
+								value: listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x),
+								onValueChange: (v) => setListPick(v),
+								className: "shrink-0 gap-1.5 sm:flex-wrap max-sm:gap-1",
+								children: [/* @__PURE__ */ jsx("span", {
+									"data-slot": "lists-icon",
+									className: "text-ink-2 inline-flex px-0.5 sm:hidden",
+									children: /* @__PURE__ */ jsx(ListIcon, {})
+								}), wallLists.map((l) => {
+									const chip = /* @__PURE__ */ jsxs(Toggle, {
+										value: l.name,
+										"data-slot": "list-chip",
+										className: sideChip + " relative max-w-full max-sm:h-7 max-sm:gap-1 max-sm:px-2! max-sm:font-sans max-sm:text-xs! max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1" + (onUnsaveList ? " rounded-e-none bg-transparent pe-1! ring-0" : ""),
+										children: [/* @__PURE__ */ jsx("span", {
+											className: "inline-flex max-sm:hidden",
+											children: /* @__PURE__ */ jsx(ListIcon, { search: l.search })
+										}), /* @__PURE__ */ jsx("span", {
+											className: "max-w-40 truncate max-sm:max-w-28",
+											children: l.name
+										})]
+									}, l.name);
+									return !onUnsaveList ? chip : /* @__PURE__ */ jsxs("span", {
+										className: "bg-wall/70 ring-border has-data-pressed:ring-border-emphasis inline-flex max-w-full min-w-0 shrink-0 items-stretch rounded-sm ring-1",
+										children: [chip, /* @__PURE__ */ jsx("button", {
+											type: "button",
+											"aria-label": `Take ${l.name} off the wall`,
+											onClick: () => onUnsaveList(l.name),
+											className: "text-ink-2 hover:text-ink relative inline-flex w-6 shrink-0 items-center justify-center rounded-e-sm after:absolute after:inset-x-0 after:-inset-y-1",
+											children: /* @__PURE__ */ jsx("svg", {
+												viewBox: "0 0 24 24",
+												fill: "none",
+												stroke: "currentColor",
+												strokeWidth: "2",
+												strokeLinecap: "round",
+												"aria-hidden": "true",
+												className: "size-3",
+												children: /* @__PURE__ */ jsx("path", { d: "M6 6l12 12M18 6L6 18" })
+											})
+										})]
+									}, l.name);
+								})]
+							}),
+							/* @__PURE__ */ jsx("span", {
+								"aria-hidden": "true",
+								className: "w-4 shrink-0 sm:hidden"
 							})
 						]
 					})
@@ -5099,69 +5305,133 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 					})
 				})]
 			}),
-			wallLists.length > 0 && /* @__PURE__ */ jsx("div", {
-				className: "on-photo -mt-1.5 max-sm:-mt-2",
-				children: /* @__PURE__ */ jsxs(ToggleGroup, {
-					multiple: true,
-					"aria-label": "Lists",
-					value: listsOn.map((x) => wallLists.find((l) => l.name.toLowerCase() === x.toLowerCase())?.name ?? x),
-					onValueChange: (v) => setListPick(v),
-					className: "w-full flex-wrap gap-1.5 max-sm:gap-1",
-					children: [/* @__PURE__ */ jsx("span", {
-						"data-slot": "lists-icon",
-						className: "text-ink-2 inline-flex px-0.5 sm:hidden",
-						children: /* @__PURE__ */ jsx(ListIcon, {})
-					}), wallLists.map((l) => {
-						const chip = /* @__PURE__ */ jsxs(Toggle, {
-							value: l.name,
-							"data-slot": "list-chip",
-							className: sideChip + " relative max-w-full max-sm:h-7 max-sm:gap-1 max-sm:px-2! max-sm:font-sans max-sm:text-xs! max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-1" + (onUnsaveList ? " rounded-e-none bg-transparent pe-1! ring-0" : ""),
-							children: [/* @__PURE__ */ jsx("span", {
-								className: "inline-flex max-sm:hidden",
-								children: /* @__PURE__ */ jsx(ListIcon, {})
-							}), /* @__PURE__ */ jsx("span", {
-								className: "max-w-40 truncate max-sm:max-w-28",
-								children: l.name
-							})]
-						}, l.name);
-						return !onUnsaveList ? chip : /* @__PURE__ */ jsxs("span", {
-							className: "bg-wall/70 ring-border has-data-pressed:ring-border-emphasis inline-flex max-w-full min-w-0 items-stretch rounded-sm ring-1",
-							children: [chip, /* @__PURE__ */ jsx("button", {
-								type: "button",
-								"aria-label": `Take ${l.name} off the wall`,
-								onClick: () => onUnsaveList(l.name),
-								className: "text-ink-2 hover:text-ink relative inline-flex w-6 shrink-0 items-center justify-center rounded-e-sm after:absolute after:inset-x-0 after:-inset-y-1",
-								children: /* @__PURE__ */ jsx("svg", {
-									viewBox: "0 0 24 24",
-									fill: "none",
-									stroke: "currentColor",
-									strokeWidth: "2",
-									strokeLinecap: "round",
-									"aria-hidden": "true",
-									className: "size-3",
-									children: /* @__PURE__ */ jsx("path", { d: "M6 6l12 12M18 6L6 18" })
-								})
-							})]
-						}, l.name);
-					})]
-				})
-			}),
 			searching && /* @__PURE__ */ jsx("div", {
 				role: "search",
 				id: "wall-search",
-				className: "flex max-w-md items-center gap-2 sm:mt-1",
-				children: /* @__PURE__ */ jsx(Input, {
-					type: "search",
-					"aria-label": "Search the wall",
-					placeholder: "Title, artist, label or year",
-					autoFocus: true,
-					autoComplete: "off",
-					enterKeyHint: "search",
+				className: "mt-1 max-w-xl",
+				children: /* @__PURE__ */ jsxs(Autocomplete, {
+					items: sugs.map(sugKey),
+					filteredItems: sugs.map(sugKey),
 					value: query,
-					onChange: (e) => setQuery(e.target.value),
-					onKeyDown: (e) => e.key === "Escape" && closeSearch(),
-					className: "flex-1 [&::-webkit-search-cancel-button]:appearance-none"
+					onValueChange: (v) => {
+						const t = sugs.find((x) => sugKey(x) === v);
+						if (!t) return setQuery(v);
+						setTerms([...terms, {
+							k: t.k,
+							v: t.v
+						}]);
+						setQuery("");
+					},
+					open: sugOpen && sugs.length > 0,
+					onOpenChange: setSugOpen,
+					children: [/* @__PURE__ */ jsx(AutocompleteInput, {
+						"aria-label": "Search the wall",
+						placeholder: terms.length ? "And…" : "Artist, producer, song, genre, year…",
+						autoFocus: true,
+						enterKeyHint: "search",
+						onKeyDown: (e) => {
+							if (e.key === "Escape" && !(sugOpen && sugs.length)) closeSearch();
+							if (e.key === "Backspace" && !query && terms.length) setTerms(terms.slice(0, -1));
+						},
+						className: "w-full",
+						startSlot: terms.length > 0 && /* @__PURE__ */ jsx("div", {
+							ref: chipsRow,
+							className: "flex max-w-52 gap-1 overflow-x-auto [scrollbar-width:none] sm:max-w-96",
+							children: terms.map((t, i) => /* @__PURE__ */ jsxs("span", {
+								"data-slot": "search-chip",
+								className: "bg-background-muted text-foreground inline-flex h-7 shrink-0 items-center gap-0.5 rounded-sm ps-2 text-xs",
+								children: [/* @__PURE__ */ jsx("span", {
+									className: "max-w-28 truncate sm:max-w-40",
+									children: termText(t)
+								}), /* @__PURE__ */ jsx("button", {
+									type: "button",
+									"aria-label": `Remove ${termText(t)}`,
+									onClick: () => setTerms(terms.filter((_, j) => j !== i)),
+									className: "text-foreground-muted hover:text-foreground inline-flex h-full w-6 items-center justify-center",
+									children: /* @__PURE__ */ jsx("svg", {
+										viewBox: "0 0 24 24",
+										fill: "none",
+										stroke: "currentColor",
+										strokeWidth: "2",
+										strokeLinecap: "round",
+										"aria-hidden": "true",
+										className: "size-3",
+										children: /* @__PURE__ */ jsx("path", { d: "M6 6l12 12M18 6L6 18" })
+									})
+								})]
+							}, sugKey(t)))
+						}),
+						endSlot: onSaveSearch && terms.length > 0 && naming === null && /* @__PURE__ */ jsx(Tip, {
+							label: "Save as a list",
+							narrow: true,
+							children: /* @__PURE__ */ jsx(Button, {
+								size: "icon-sm",
+								variant: "ghost",
+								"aria-label": "Save as a list",
+								className: "relative -me-1 after:absolute after:-inset-1.5",
+								onClick: () => setNaming(listName(terms.map(termText).join(" · "))),
+								children: /* @__PURE__ */ jsx(SaveListIcon, {})
+							})
+						})
+					}), /* @__PURE__ */ jsx(AutocompleteContent, { children: /* @__PURE__ */ jsx(AutocompleteList, { children: (key) => {
+						const t = sugs.find((x) => sugKey(x) === key);
+						return /* @__PURE__ */ jsxs(AutocompleteItem, {
+							value: key,
+							className: "gap-2",
+							children: [/* @__PURE__ */ jsx("span", {
+								className: "text-foreground-muted shrink-0",
+								children: KLABEL[t.k]
+							}), /* @__PURE__ */ jsx("span", {
+								className: "min-w-0 flex-1 truncate",
+								children: t.v
+							})]
+						}, key);
+					} }) })]
 				})
+			}),
+			searching && onSaveSearch && terms.length > 0 && naming !== null && /* @__PURE__ */ jsxs("form", {
+				"data-slot": "save-search",
+				className: "text-ink-2 flex w-full max-w-md flex-wrap items-center gap-2 text-sm",
+				onSubmit: (e) => {
+					e.preventDefault();
+					const name = listName(naming);
+					if (!name || taken) return;
+					onSaveSearch({
+						name,
+						terms,
+						text: q.trim()
+					});
+					closeSearch();
+					setListPick([name]);
+				},
+				children: [
+					/* @__PURE__ */ jsx(Input, {
+						"aria-label": "List name",
+						autoFocus: true,
+						maxLength: 40,
+						value: naming,
+						onChange: (e) => setNaming(e.target.value),
+						className: "min-w-0 flex-1 basis-40"
+					}),
+					/* @__PURE__ */ jsx(Button, {
+						type: "submit",
+						size: "sm",
+						disabled: !listName(naming) || taken,
+						children: "Save"
+					}),
+					/* @__PURE__ */ jsx(Button, {
+						type: "button",
+						size: "sm",
+						variant: "ghost",
+						onClick: () => setNaming(null),
+						children: "Cancel"
+					}),
+					taken && /* @__PURE__ */ jsx("span", {
+						role: "status",
+						className: "basis-full",
+						children: "There's a list with that name."
+					})
+				]
 			}),
 			searching && onSaveList && toSave.length > 0 && /* @__PURE__ */ jsxs("div", {
 				"data-slot": "save-lists",
@@ -5181,7 +5451,7 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 		children: onAdd ? "Nothing hanging yet. Add a record you own, or one you're hunting for." : "Nothing hanging yet."
 	}) : !list.length ? /* @__PURE__ */ jsx("div", {
 		className: "on-photo text-ink-2 flex flex-wrap items-center gap-3 text-sm",
-		children: /* @__PURE__ */ jsx("span", { children: seenOnly && !syncOnly ? q.trim() && searching ? `Nothing seen lately matches “${q}”${on.length ? " with this filter" : ""}.` : "Nothing seen lately with this filter." : syncOnly ? q.trim() && searching ? `Nothing syncing matches “${q}”${on.length ? " with this filter" : ""}.` : "Nothing syncing with this filter." : searching && q.trim() ? `Nothing on the wall matches “${q}”${on.length || listsOn.length ? " with this filter" : ""}.` : listsOn.length ? `Nothing on ${listsOn.length > 1 ? "these lists" : "this list"} with this filter.` : "Only streaming records so far. Pick streaming to see them." })
+		children: /* @__PURE__ */ jsx("span", { children: seenOnly && !syncOnly ? searching && sq ? `Nothing seen lately matches “${sq}”${on.length ? " with this filter" : ""}.` : "Nothing seen lately with this filter." : syncOnly ? searching && sq ? `Nothing syncing matches “${sq}”${on.length ? " with this filter" : ""}.` : "Nothing syncing with this filter." : searching && sq ? `Nothing on the wall matches “${sq}”${on.length || listsOn.length ? " with this filter" : ""}.` : listsOn.length ? `Nothing on ${listsOn.length > 1 ? "these lists" : "this list"} with this filter.` : "Only streaming records so far. Pick streaming to see them." })
 	}) : /* @__PURE__ */ jsx("ul", {
 		className: `rack ${lowHang ? "max-sm:pt-0" : ""}`,
 		"data-hang": hang,
@@ -5760,7 +6030,7 @@ function ShopRow({ shop, open, onOpenChange, save, onRemove }) {
 					/* @__PURE__ */ jsx(Segmented, {
 						label: "Kind",
 						value: d.kind,
-						options: KINDS,
+						options: KINDS$1,
 						onChange: (v) => set("kind", v)
 					}),
 					/* @__PURE__ */ jsxs(Field, { children: [
@@ -5831,7 +6101,7 @@ function AddShop({ onAdd, onCancel, from }) {
 				children: /* @__PURE__ */ jsx(Segmented, {
 					label: "Kind",
 					value: kind,
-					options: KINDS,
+					options: KINDS$1,
 					onChange: setPicked
 				})
 			}),
@@ -5979,7 +6249,19 @@ function ShopsSection() {
 // src/settings/Lists.tsx
 function ListsSection() {
 	const { records, mutate, settings, saveSettings } = useRuntime();
-	const lists = allLists(records);
+	const searches = searchListsOf(settings);
+	const lists = [...allLists(records).map((l) => ({
+		...l,
+		search: false
+	})), ...searches.map((x) => ({
+		name: x.name,
+		n: 0,
+		search: true
+	}))].sort((a, b) => a.name.localeCompare(b.name, void 0, {
+		sensitivity: "base",
+		numeric: true
+	}));
+	const isSearch = (name) => searches.some((x) => listKey(x.name) === listKey(name));
 	const saved = savedLists(settings);
 	const [editing, setEditing] = useState(null);
 	const [draft, setDraft] = useState("");
@@ -5997,7 +6279,15 @@ function ListsSection() {
 		const to = listName(draft);
 		setEditing(null);
 		if (!to || to === from) return;
+		if (listKey(to) !== listKey(from) && (isSearch(from) || isSearch(to)) && lists.some((l) => listKey(l.name) === listKey(to))) return setMsg(`There's a list called ${to}.`);
 		if (saved.includes(from.toLowerCase())) saveSettings({ savedLists: renameSaved(saved, from, to) });
+		if (isSearch(from)) {
+			saveSettings({ searchLists: searches.map((x) => listKey(x.name) === listKey(from) ? {
+				...x,
+				name: to
+			} : x) });
+			return setMsg(`Renamed to ${to}.`);
+		}
 		each(from, (latest) => renameListPatch(latest, from, to), `Renamed to ${to}.`);
 	};
 	return /* @__PURE__ */ jsxs(Fieldset, { children: [
@@ -6052,9 +6342,13 @@ function ListsSection() {
 				}) }, l.name) : /* @__PURE__ */ jsxs("li", {
 					className: "flex items-center gap-x-1",
 					children: [
-						/* @__PURE__ */ jsx("span", {
-							className: "text-foreground-intense min-w-0 flex-1 break-words",
-							children: l.name
+						/* @__PURE__ */ jsxs("span", {
+							className: "text-foreground-intense flex min-w-0 flex-1 items-center gap-1.5 break-words",
+							children: [l.search && /* @__PURE__ */ jsx("span", {
+								title: "Updates itself from a search",
+								className: "text-foreground-muted inline-flex",
+								children: /* @__PURE__ */ jsx(ListIcon, { search: true })
+							}), l.name]
 						}),
 						/* @__PURE__ */ jsx(Button, {
 							size: "sm",
@@ -6093,6 +6387,10 @@ function ListsSection() {
 			onYes: () => {
 				const name = deleting;
 				if (saved.includes(name.toLowerCase())) saveSettings({ savedLists: unsaveList(saved, name) });
+				if (isSearch(name)) {
+					saveSettings({ searchLists: searches.filter((x) => listKey(x.name) !== listKey(name)) });
+					return setMsg(`Deleted ${name}. Its records are still on the wall.`);
+				}
 				each(name, (latest) => removeListPatch(latest, name), `Deleted ${name}. Its records are still on the wall.`);
 			},
 			onClose: () => setDeleting(null)
@@ -9732,7 +10030,7 @@ function SearchElsewhere({ r, shops }) {
 					})
 				})
 			}),
-			KINDS.map(([k]) => {
+			KINDS$1.map(([k]) => {
 				const list = shopOrder(shops.filter((s) => s.kind === k));
 				return list.length > 0 && /* @__PURE__ */ jsx(Section, {
 					title: GROUP[k],
@@ -10724,14 +11022,14 @@ function RecordSheet({ id, onClose, onBack, onDiscogs }) {
 								r,
 								records
 							}),
-							!editing && listsOf(r).length > 0 && /* @__PURE__ */ jsx("ul", {
+							!editing && listsOf(r).length + searchListsFor(r, searchListsOf(settings)).length > 0 && /* @__PURE__ */ jsx("ul", {
 								"aria-label": "On these lists",
 								className: "mt-1 flex flex-wrap gap-1.5",
-								children: listsOf(r).map((x) => /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsxs(Badge, {
+								children: [...listsOf(r), ...searchListsFor(r, searchListsOf(settings))].map((x, i) => /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsxs(Badge, {
 									size: "sm",
 									variant: "outline",
 									className: "max-w-full gap-1",
-									children: [/* @__PURE__ */ jsx(ListIcon, {}), /* @__PURE__ */ jsx("span", {
+									children: [/* @__PURE__ */ jsx(ListIcon, { search: i >= listsOf(r).length }), /* @__PURE__ */ jsx("span", {
 										className: "truncate",
 										children: x
 									})]
@@ -11967,6 +12265,11 @@ function App() {
 					saved: savedLists(settings),
 					onSaveList: canEdit ? (name) => saveSettings({ savedLists: saveList(savedLists(settings), name) }) : void 0,
 					onUnsaveList: canEdit ? (name) => saveSettings({ savedLists: unsaveList(savedLists(settings), name) }) : void 0,
+					searches: searchListsOf(settings),
+					onSaveSearch: canEdit ? (s) => saveSettings({
+						searchLists: [...searchListsOf(settings), s],
+						savedLists: saveList(savedLists(settings), s.name)
+					}) : void 0,
 					onShare: hasDownloads ? setSharing : void 0,
 					welcome: canEdit && settingsLoaded && !settings.welcomeDismissed && /* @__PURE__ */ jsx(Welcome, {
 						discogsDone: discogsOn,
@@ -12571,7 +12874,6 @@ overflow:hidden}
 .me-2{margin-inline-end:calc(var(--spacing) * 2)}
 .me-3{margin-inline-end:calc(var(--spacing) * 3)}
 .-mt-1{margin-top:calc(var(--spacing) * -1)}
-.-mt-1\.5{margin-top:calc(var(--spacing) * -1.5)}
 .mt-0\.5{margin-top:calc(var(--spacing) * .5)}
 .mt-1{margin-top:var(--spacing)}
 .mt-1\.5{margin-top:calc(var(--spacing) * 1.5)}
@@ -12695,6 +12997,7 @@ height:100%}
 .w-\(--active-tab-width\){width:var(--active-tab-width)}
 .w-\(--anchor-width\){width:var(--anchor-width)}
 .w-0\.5{width:calc(var(--spacing) * .5)}
+.w-4{width:calc(var(--spacing) * 4)}
 .w-5{width:calc(var(--spacing) * 5)}
 .w-6{width:calc(var(--spacing) * 6)}
 .w-7{width:calc(var(--spacing) * 7)}
@@ -12710,7 +13013,9 @@ height:100%}
 .w-fit{width:fit-content}
 .w-full{width:100%}
 .max-w-6xl{max-width:var(--container-6xl)}
+.max-w-28{max-width:calc(var(--spacing) * 28)}
 .max-w-40{max-width:calc(var(--spacing) * 40)}
+.max-w-52{max-width:calc(var(--spacing) * 52)}
 .max-w-180{max-width:calc(var(--spacing) * 180)}
 .max-w-\[58ch\]{max-width:58ch}
 .max-w-\[calc\(100vw-2rem\)\]{max-width:calc(100vw - 2rem)}
@@ -12729,6 +13034,7 @@ height:100%}
 .shrink{flex-shrink:1}
 .shrink-0{flex-shrink:0}
 .grow{flex-grow:1}
+.basis-40{flex-basis:calc(var(--spacing) * 40)}
 .basis-full{flex-basis:100%}
 .origin-\(--transform-origin\){transform-origin:var(--transform-origin)}
 .origin-bottom{transform-origin:bottom}
@@ -12760,6 +13066,7 @@ translate:var(--tw-translate-x) var(--tw-translate-y)}
 .resize-none{resize:none}
 .resize-y{resize:vertical}
 .scroll-mt-16{scroll-margin-top:calc(var(--spacing) * 16)}
+.\[scrollbar-width\:none\]{scrollbar-width:none}
 .list-disc{list-style-type:disc}
 .\[grid-template-columns\:auto_1fr_auto\]{grid-template-columns:auto 1fr auto}
 .grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}
@@ -12836,6 +13143,7 @@ border-bottom-width:calc(var(--border-width) * calc(1 - var(--tw-divide-y-revers
 white-space:nowrap;
 overflow:hidden}
 .overflow-hidden{overflow:hidden}
+.overflow-x-auto{overflow-x:auto}
 .overflow-x-hidden{overflow-x:hidden}
 .overflow-y-auto{overflow-y:auto}
 .overscroll-contain{overscroll-behavior:contain}
@@ -12978,6 +13286,7 @@ border-style:dashed}
 .py-4{padding-block:calc(var(--spacing) * 4)}
 .py-7{padding-block:calc(var(--spacing) * 7)}
 .ps-0\.5{padding-inline-start:calc(var(--spacing) * .5)}
+.ps-2{padding-inline-start:calc(var(--spacing) * 2)}
 .ps-3{padding-inline-start:calc(var(--spacing) * 3)}
 .ps-3\.5{padding-inline-start:calc(var(--spacing) * 3.5)}
 .ps-4{padding-inline-start:calc(var(--spacing) * 4)}
@@ -13465,6 +13774,8 @@ background-color:var(--background-subtle)}
 background-color:var(--background-muted)}
 .after\:absolute:after{content:var(--tw-content);
 position:absolute}
+.after\:-inset-1\.5:after{content:var(--tw-content);
+inset:calc(var(--spacing) * -1.5)}
 .after\:-inset-2\.5:after{content:var(--tw-content);
 inset:calc(var(--spacing) * -2.5)}
 .after\:inset-x-0:after{content:var(--tw-content);
@@ -14153,21 +14464,27 @@ margin:-1px;
 padding:0;
 position:absolute;
 overflow:hidden}
+.max-sm\:-mx-px{margin-inline:-1px}
 .max-sm\:-mt-1{margin-top:calc(var(--spacing) * -1)}
-.max-sm\:-mt-2{margin-top:calc(var(--spacing) * -2)}
 .max-sm\:mb-3{margin-bottom:calc(var(--spacing) * 3)}
 .max-sm\:mb-4{margin-bottom:calc(var(--spacing) * 4)}
 .max-sm\:hidden{display:none}
 .max-sm\:h-7{height:calc(var(--spacing) * 7)}
 .max-sm\:w-\[calc\(100vw-2rem\)\]{width:calc(100vw - 2rem)}
 .max-sm\:max-w-28{max-width:calc(var(--spacing) * 28)}
+.max-sm\:\[scrollbar-width\:none\]{scrollbar-width:none}
 .max-sm\:flex-col-reverse{flex-direction:column-reverse}
 .max-sm\:items-stretch{align-items:stretch}
 .max-sm\:gap-1{gap:var(--spacing)}
 .max-sm\:gap-3{gap:calc(var(--spacing) * 3)}
 .max-sm\:gap-4{gap:calc(var(--spacing) * 4)}
 .max-sm\:self-end{align-self:flex-end}
+.max-sm\:overflow-x-auto{overflow-x:auto}
+.max-sm\:\[mask-image\:linear-gradient\(to_right\,black_calc\(100\%-1\.5rem\)\,transparent\)\]{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 1.5rem),#0000);
+mask-image:linear-gradient(90deg,#000 calc(100% - 1.5rem),#0000)}
 .max-sm\:px-2\!{padding-inline:calc(var(--spacing) * 2)!important}
+.max-sm\:px-px{padding-inline:1px}
+.max-sm\:py-1{padding-block:var(--spacing)}
 .max-sm\:pt-0{padding-top:0}
 .max-sm\:pb-28{padding-bottom:calc(var(--spacing) * 28)}
 .max-sm\:font-sans{font-family:var(--font-sans)}
@@ -14188,7 +14505,6 @@ inset-block:calc(var(--spacing) * -1)}
 .sm\:col-start-3{grid-column-start:3}
 .sm\:row-start-1{grid-row-start:1}
 .sm\:mt-0{margin-top:0}
-.sm\:mt-1{margin-top:var(--spacing)}
 .sm\:hidden{display:none}
 .sm\:size-4{width:calc(var(--spacing) * 4);
 height:calc(var(--spacing) * 4)}
@@ -14198,6 +14514,8 @@ height:calc(var(--spacing) * 38)}
 .sm\:w-auto{width:auto}
 .sm\:w-fit{width:fit-content}
 .sm\:w-full{width:100%}
+.sm\:max-w-40{max-width:calc(var(--spacing) * 40)}
+.sm\:max-w-96{max-width:calc(var(--spacing) * 96)}
 .sm\:max-w-xl{max-width:var(--container-xl)}
 .sm\:min-w-0{min-width:0}
 .sm\:flex-1{flex:1}
@@ -14209,6 +14527,7 @@ height:calc(var(--spacing) * 38)}
 .sm\:grid-cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .sm\:grid-cols-\[2rem_1fr_auto\]{grid-template-columns:2rem 1fr auto}
 .sm\:flex-row{flex-direction:row}
+.sm\:flex-wrap{flex-wrap:wrap}
 .sm\:items-baseline{align-items:baseline}
 .sm\:items-center{align-items:center}
 .sm\:justify-between{justify-content:space-between}
@@ -14281,7 +14600,6 @@ height:calc(var(--spacing) * 5.5)}
 .\[\&_svg\:not\(\[class\*\=\'stroke-\'\]\)\]\:stroke-\[1\.65\] svg:not([class*=stroke-]){stroke-width:1.65px}
 .\[\&_svg\:not\(\[class\*\=\'stroke-\'\]\)\]\:stroke-\[1\.75\] svg:not([class*=stroke-]){stroke-width:1.75px}
 .\[\&_svg\:not\(\[class\*\=\'stroke-\'\]\)\]\:stroke-\[1\.85\] svg:not([class*=stroke-]){stroke-width:1.85px}
-.\[\&\:\:-webkit-search-cancel-button\]\:appearance-none::-webkit-search-cancel-button{appearance:none}
 .\[a\,button\]\:transform-gpu:is(a,button){transform:translateZ(0) var(--tw-rotate-x, ) var(--tw-rotate-y, ) var(--tw-rotate-z, ) var(--tw-skew-x, ) var(--tw-skew-y, )}
 .\[a\,button\]\:cursor-pointer:is(a,button){cursor:pointer}
 .\[a\,button\]\:transition:is(a,button){transition-property:color,background-color,border-color,outline-color,text-decoration-color,fill,stroke,--tw-gradient-from,--tw-gradient-via,--tw-gradient-to,opacity,box-shadow,transform,translate,scale,rotate,filter,-webkit-backdrop-filter,backdrop-filter,display,content-visibility,overlay,pointer-events;
