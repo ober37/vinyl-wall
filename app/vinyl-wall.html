@@ -5080,6 +5080,7 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 	const [sugOpen, setSugOpen] = useState(false);
 	const sugs = searching ? suggest(records, q, terms) : [];
 	const sugKey = (t) => t.k + "|" + t.v;
+	const shareNames = (lists) => [...lists.map((x) => listNames.find((l) => listKey(l.name) === listKey(x))?.name ?? x), ...searching ? [...terms.map(termText), ...q.trim() ? [`“${q.trim()}”`] : []] : []];
 	const sq = [...terms.map(termText), q.trim()].filter(Boolean).join(" + ");
 	const [naming, setNaming] = useState(null);
 	const taken = naming !== null && listNames.some((l) => listKey(l.name) === listKey(naming));
@@ -5171,7 +5172,8 @@ function Wall({ records, title, hang, busy, onOpen, onAdd, onShare, tools, gear,
 									list,
 									total: records.length - (on.includes("str") || listsOn.length || syncOnly || seenOnly || searching && (q.trim() || terms.length) ? 0 : n.str || 0),
 									filtered: on.length > 0 || listsOn.length > 0 || syncOnly || seenOnly,
-									searched: searching && !!(q.trim() || terms.length)
+									searched: searching && !!(q.trim() || terms.length),
+									names: shareNames(listsOn)
 								}),
 								children: /* @__PURE__ */ jsx(ShareIcon, {})
 							})
@@ -11138,6 +11140,7 @@ function RecordSheet({ id, onClose, onBack, onDiscogs }) {
 	});
 }
 // src/model/share.ts
+var namesLine = (names = []) => names.filter(Boolean).join("  ·  ");
 function countsLine(list) {
 	const n = countByKey(list);
 	return FKEYS.filter((k) => n[k]).map((k) => n[k] + " " + FLABEL[k]).join("  ·  ");
@@ -11755,8 +11758,8 @@ function drawPin(ctx, cx, cy, P, c) {
 	disc(cx + dx, cy + dy, 5.5, .6);
 	ctx.restore();
 }
-var drawShare = (list, site) => paint(list, site, true).catch((e) => e?.name === "SecurityError" ? paint(list, site, false) : Promise.reject(e));
-async function paint(list, site, withImages) {
+var drawShare = (list, site, names = []) => paint(list, site, true, names).catch((e) => e?.name === "SecurityError" ? paint(list, site, false, names) : Promise.reject(e));
+async function paint(list, site, withImages, names) {
 	const c = readTokens(TOKENS);
 	await Promise.all(Object.values(F).map((f) => document.fonts.load(f).catch(() => {})));
 	const pad = 60;
@@ -11779,7 +11782,7 @@ async function paint(list, site, withImages) {
 		};
 	});
 	const rowHs = Array.from({ length: Math.ceil(shown.length / COLS) }, (_, k) => 220.8 + Math.max(...caps.slice(k * COLS, k * COLS + COLS).map((x) => x.h)) + 24);
-	const H = 236 + rowHs.reduce((a, b) => a + b, 0) + (list.length > 40 ? 40 : 0) + pad;
+	const H = 160 + (namesLine(names) ? 40 : 0) + 76 + rowHs.reduce((a, b) => a + b, 0) + (list.length > 40 ? 40 : 0) + pad;
 	const bg = site.background;
 	const ph = bg.kind === "photo" ? bg : null;
 	const light = getComputedStyle(document.documentElement).getPropertyValue("--wash-light").trim() === "1";
@@ -11818,6 +11821,11 @@ async function paint(list, site, withImages) {
 	ctx.font = F.title;
 	ctx.fillText(fitText(ctx, site.title.toUpperCase(), 960), pad, y);
 	y += 100;
+	if (namesLine(names)) {
+		ctx.font = F.cap;
+		ctx.fillText(fitText(ctx, namesLine(names), 960), pad, y);
+		y += 40;
+	}
 	ctx.fillStyle = css(ink2);
 	ctx.font = F.mono;
 	ctx.fillText(countsLine(list), pad, y);
@@ -11922,7 +11930,7 @@ function ShareSheet({ shown, onClose }) {
 		if (!shown) return;
 		let live = true;
 		setMsg("");
-		drawShare(shown.list, site).then((d) => {
+		drawShare(shown.list, site, shown.names).then((d) => {
 			if (!live) return;
 			const file = new File([d.blob], `vinyl-wall-${today()}.jpg`, { type: "image/jpeg" });
 			URL.revokeObjectURL(url.current);

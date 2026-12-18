@@ -3,7 +3,7 @@
 // the wall's stored images; a record without one, or one that won't load, gets the generated sleeve. Pattern
 // backgrounds are drawn as wall.css draws them. Nothing private goes in: hangTag leaves the budget off, and there
 // are no prices, orders or notes. Colours are the theme's tokens, read off the page.
-import { countsLine, SHARE_MAX } from '../model/share'
+import { countsLine, namesLine, SHARE_MAX } from '../model/share'
 import { hangTag } from '../model/copyOrders'
 import { coverUrl, faceColors, hueOf, type Rec, type Tag } from '../model/record'
 import type { Site } from '../model/site'
@@ -442,10 +442,10 @@ function drawPin(ctx: CanvasRenderingContext2D, cx: number, cy: number, P: Retur
 export type Drawn = { blob: Blob; missedCovers: number; missedPhoto: boolean }
 
 // a browser that won't let the canvas be saved with covers and the photo in it gets the picture without them
-export const drawShare = (list: Rec[], site: Site): Promise<Drawn> =>
-  paint(list, site, true).catch((e) => (e?.name === 'SecurityError' ? paint(list, site, false) : Promise.reject(e)))
+export const drawShare = (list: Rec[], site: Site, names: string[] = []): Promise<Drawn> =>
+  paint(list, site, true, names).catch((e) => (e?.name === 'SecurityError' ? paint(list, site, false, names) : Promise.reject(e)))
 
-async function paint(list: Rec[], site: Site, withImages: boolean): Promise<Drawn> {
+async function paint(list: Rec[], site: Site, withImages: boolean, names: string[]): Promise<Drawn> {
   const c: C = readTokens(TOKENS)
   await Promise.all(Object.values(F).map((f) => document.fonts.load(f).catch(() => {})))
   const pad = 60
@@ -464,7 +464,7 @@ async function paint(list: Rec[], site: Site, withImages: boolean): Promise<Draw
     return { title, artist, meta, h: title.length * 24 + 4 + 22 + (meta ? 4 + 18 : 0) }
   })
   const rowHs = Array.from({ length: Math.ceil(shown.length / COLS) }, (_, k) => 36 + sw + 12 + Math.max(...caps.slice(k * COLS, k * COLS + COLS).map((x) => x.h)) + 24)
-  const H = pad + 100 + 76 + rowHs.reduce((a, b) => a + b, 0) + (list.length > SHARE_MAX ? 40 : 0) + pad
+  const H = pad + 100 + (namesLine(names) ? 40 : 0) + 76 + rowHs.reduce((a, b) => a + b, 0) + (list.length > SHARE_MAX ? 40 : 0) + pad
   const bg = site.background
   const ph = bg.kind === 'photo' ? bg : null
   // the photo's wash as the wall lays it in this theme (theme.css --wash-light)
@@ -508,6 +508,12 @@ async function paint(list: Rec[], site: Site, withImages: boolean): Promise<Draw
   ctx.font = F.title
   ctx.fillText(fitText(ctx, site.title.toUpperCase(), W - 2 * pad), pad, y)
   y += 100
+  // the lists and search it was narrowed to (#255), in the ink of the wall's chips that are on
+  if (namesLine(names)) {
+    ctx.font = F.cap
+    ctx.fillText(fitText(ctx, namesLine(names), W - 2 * pad), pad, y)
+    y += 40
+  }
   ctx.fillStyle = css(ink2)
   ctx.font = F.mono
   ctx.fillText(countsLine(list), pad, y)

@@ -27,7 +27,7 @@ export function ShareSheet({ shown, onClose }: { shown: Shown | null; onClose: (
     if (!shown) return
     let live = true
     setMsg('')
-    drawShare(shown.list, site).then(
+    drawShare(shown.list, site, shown.names).then(
       (d) => {
         if (!live) return
         const file = new File([d.blob], `vinyl-wall-${today()}.jpg`, { type: 'image/jpeg' })

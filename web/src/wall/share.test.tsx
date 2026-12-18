@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
-import { countsLine, missedNote, narrowedNote } from '../model/share'
+import { countsLine, missedNote, namesLine, narrowedNote } from '../model/share'
 import type { Rec } from '../model/record'
 import { fakeClaude } from '../runtime/fake'
 import { RuntimeProvider } from '../runtime/runtime'
@@ -62,6 +62,49 @@ describe('the share picture’s words', () => {
     expect(missedNote(3, true)).toBe(
       "Some covers couldn't be drawn, so they show as plain sleeves. The background photo couldn't be drawn, so the picture uses the plain wall color.",
     )
+  })
+})
+
+// #255: a picture narrowed by lists or a search names them under its title; one of the whole wall names nothing
+describe('what the picture names', () => {
+  it('joins the names, and draws no line for none', () => {
+    expect(namesLine(['Road trip', 'Produced by Teo Macero', '“blue”'])).toBe('Road trip  ·  Produced by Teo Macero  ·  “blue”')
+    expect(namesLine([])).toBe('')
+    expect(namesLine()).toBe('')
+  })
+
+  const listed = () => {
+    const seed = sample()
+    Object.assign(seed.records.r1, { lists: ['Road trip'] })
+    Object.assign(seed.records.r3, { lists: ['Road trip'], about: { producers: ['Teo Macero'] } })
+    Object.assign(seed.records.r1.about as object, { producers: ['Teo Macero'] })
+    seed.docs['settings/site'].savedLists = ['road trip']
+    render(
+      <RuntimeProvider claude={fakeClaude(seed).claude}>
+        <App />
+      </RuntimeProvider>,
+    )
+    return userEvent.setup()
+  }
+
+  it('names nothing when no list is picked and nothing is searched', async () => {
+    const user = listed()
+    await openShare(user)
+    expect(draw.mock.calls[0][2]).toEqual([])
+  })
+
+  it('names the picked lists, then the search’s chips and words', async () => {
+    const user = listed()
+    await screen.findAllByTestId('sleeve')
+    await user.click(within(screen.getByRole('group', { name: 'Lists' })).getByRole('button', { name: 'Road trip' }))
+    await user.click(screen.getByRole('button', { name: 'Search the wall' }))
+    const box = screen.getByRole('combobox', { name: 'Search the wall' })
+    await user.type(box, 'teo')
+    await user.click(await screen.findByRole('option', { name: /Produced by\s*Teo Macero/ }))
+    await user.type(box, 'blue')
+    await user.keyboard('{Escape}') // closes the suggestions
+    await openShare(user)
+    expect(draw.mock.calls[0][2]).toEqual(['Road trip', 'Produced by Teo Macero', '“blue”'])
   })
 })
 
